@@ -1,0 +1,15 @@
+[package]
+name = "media-crawler-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "media-crawler-cli"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+media-crawler-core = { path = "../core" }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }

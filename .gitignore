@@ -1,0 +1,31 @@
+﻿# Build outputs
+target/
+ui/dist/
+browser-extension/dist/
+browser-extension/signed/
+dist/
+src-tauri/gen/
+
+# Dependencies & caches
+node_modules/
+**/__pycache__/
+*.pyc
+
+# Third-party binaries (downloaded in-app via Settings > Tools)
+Tools/
+
+# Runtime & personal data
+app_data/
+downloads/
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.xpi
+.rpc_token
+.rpc_state.json
+cookies.txt
+
+# OS junk
+.DS_Store
+Thumbs.db

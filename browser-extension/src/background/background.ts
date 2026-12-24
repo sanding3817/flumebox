@@ -1,0 +1,364 @@
+import { detectAccountFromUrl } from "../shared/account_detector";
+import { extractNetscapeCookiesForUrl } from "../shared/cookies";
+import type {
+  ActionResult,
+  DetectedAccount,
+  ExtensionMessage,
+  QualityPreset,
+  SniffedStream,
+  TabStateResponse,
+} from "../shared/protocol";
+import { checkHealth, enqueueDownload, syncBrowserCookies } from "../shared/rpc_client";
+import { getHostKey, isCookieAutoSyncEnabled, loadSettings } from "../shared/storage";
+import {
+  captureRequestHeaders,
+  classifyStreamByContentType,
+  classifyStreamByUrl,
+  clearStreamsForTab,
+  getStreamsForTab,
+  recordStream,
+  takeRequestHeaders,
+} from "./sniffer";
+
+const CTX_PAGE = "cmd_dl_page";
+const CTX_ACCOUNT = "cmd_dl_account";
+const CTX_LINK = "cmd_dl_link";
+const CTX_MEDIA = "cmd_dl_media";
+
+function registerContextMenus(): void {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: CTX_PAGE,
+      title: "현재 페이지 다운로드",
+      contexts: ["page"],
+    });
+    chrome.contextMenus.create({
+      id: CTX_ACCOUNT,
+      title: "이 페이지 계정/채널 다운로드",
+      contexts: ["page"],
+    });
+    chrome.contextMenus.create({
+      id: CTX_LINK,
+      title: "이 링크 다운로드",
+      contexts: ["link"],
+    });
+    chrome.contextMenus.create({
+      id: CTX_MEDIA,
+      title: "이 미디어 다운로드",
+      contexts: ["image", "video", "audio"],
+    });
+  });
+}
+
+chrome.runtime.onInstalled.addListener(registerContextMenus);
+chrome.runtime.onStartup.addListener(registerContextMenus);
+
+// ── IDM-Style Media Stream Sniffer ─────────────────────────────────────────
+const onBeforeSendHeadersHandler = (
+  details: chrome.webRequest.OnBeforeSendHeadersDetails
+): chrome.webRequest.BlockingResponse | undefined => {
+  if (details.tabId < 0) return undefined;
+  const snap = captureRequestHeaders(details.requestId, details.requestHeaders);
+  const kind = classifyStreamByUrl(details.url);
+  if (kind) {
+    void recordStream(details.tabId, details.url, kind, {
+      referer: snap.referer,
+      userAgent: snap.userAgent,
+    });
+  }
+  return undefined;
+};
+
+// Chrome/Edge require "extraHeaders" for full Referer/UA access; Firefox MV3 rejects it.
+try {
+  chrome.webRequest.onBeforeSendHeaders.addListener(
+    onBeforeSendHeadersHandler,
+    { urls: ["<all_urls>"] },
+    ["requestHeaders", "extraHeaders"]
+  );
+} catch {
+  chrome.webRequest.onBeforeSendHeaders.addListener(
+    onBeforeSendHeadersHandler,
+    { urls: ["<all_urls>"] },
+    ["requestHeaders"]
+  );
+}
+
+chrome.webRequest.onHeadersReceived.addListener(
+  (details) => {
+    if (details.tabId < 0) return;
+    const ctHeader = details.responseHeaders?.find(
+      (h) => h.name.toLowerCase() === "content-type"
+    );
+    const ct = ctHeader?.value || "";
+    const kind = classifyStreamByContentType(details.url, ct);
+    const reqSnap = takeRequestHeaders(details.requestId);
+    if (kind) {
+      void recordStream(details.tabId, details.url, kind, {
+        contentType: ct,
+        referer: reqSnap?.referer,
+        userAgent: reqSnap?.userAgent,
+      });
+    }
+  },
+  { urls: ["<all_urls>"] },
+  ["responseHeaders"]
+);
+
+// Clear sniffed streams on tab close or main-frame navigation
+chrome.tabs.onRemoved.addListener((tabId) => {
+  void clearStreamsForTab(tabId);
+});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.status === "loading" && changeInfo.url) {
+    void clearStreamsForTab(tabId);
+  }
+});
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+async function syncCookiesIfRequested(
+  targetUrl: string,
+  sendCookies: boolean
+): Promise<{ cookieProfileId?: string; cookieCount: number }> {
+  if (!sendCookies || !/^https?:\/\//i.test(targetUrl)) {
+    return { cookieCount: 0 };
+  }
+  const extracted = await extractNetscapeCookiesForUrl(targetUrl);
+  if (extracted.cookieCount === 0) {
+    return { cookieCount: 0 };
+  }
+  const res = await syncBrowserCookies({
+    domain: extracted.domain,
+    netscape_content: extracted.netscapeContent,
+    one_time: false,
+  });
+  return {
+    cookieProfileId: res.cookie_profile_id,
+    cookieCount: res.cookie_summary.cookie_count,
+  };
+}
+
+async function detectAccountOnTab(tabId: number, tabUrl: string): Promise<DetectedAccount | null> {
+  if (/^https?:\/\//i.test(tabUrl)) {
+    try {
+      const resp = (await chrome.tabs.sendMessage(tabId, {
+        type: "DETECT_ACCOUNT",
+      })) as DetectedAccount | null;
+      if (resp && resp.url) return resp;
+    } catch {
+      // Content script may not be injected yet (e.g., pre-existing tab) -> fallback to URL parser
+    }
+  }
+  return detectAccountFromUrl(tabUrl);
+}
+
+async function handleEnqueuePage(
+  url: string,
+  quality: QualityPreset,
+  sendCookies: boolean,
+  referer?: string,
+  userAgent?: string
+): Promise<ActionResult> {
+  const { cookieProfileId, cookieCount } = await syncCookiesIfRequested(url, sendCookies);
+  const enq = await enqueueDownload({
+    url,
+    quality_preset: quality === "inherit" ? null : quality,
+    cookie_profile_id: cookieProfileId ?? null,
+    custom_referer: referer || null,
+    user_agent: userAgent || null,
+  });
+  const first = enq.jobs[0];
+  const cookieNote = cookieCount > 0 ? ` · 쿠키 ${cookieCount}개` : "";
+  return {
+    ok: true,
+    jobId: enq.job_id,
+    engine: first?.engine,
+    cookieCount,
+    message: `큐에 등록됨: ${first?.engine || "auto"}${cookieNote}`,
+  };
+}
+
+async function handleEnqueueAccount(
+  accountUrl: string,
+  displayName: string,
+  quality: QualityPreset,
+  maxItems: number | null,
+  sendCookies: boolean
+): Promise<ActionResult> {
+  const { cookieProfileId, cookieCount } = await syncCookiesIfRequested(accountUrl, sendCookies);
+  const enq = await enqueueDownload({
+    url: accountUrl,
+    quality_preset: quality === "inherit" ? null : quality,
+    max_items: maxItems && maxItems > 0 ? maxItems : null,
+    cookie_profile_id: cookieProfileId ?? null,
+  });
+  const first = enq.jobs[0];
+  const limitNote = maxItems && maxItems > 0 ? ` (최대 ${maxItems}개)` : "";
+  const cookieNote = cookieCount > 0 ? ` · 쿠키 ${cookieCount}개` : "";
+  return {
+    ok: true,
+    jobId: enq.job_id,
+    engine: first?.engine,
+    cookieCount,
+    message: `계정 등록됨: ${displayName}${limitNote}${cookieNote}`,
+  };
+}
+
+async function handleEnqueueStream(
+  stream: SniffedStream,
+  quality: QualityPreset,
+  sendCookies: boolean
+): Promise<ActionResult> {
+  const cookieTarget = stream.referer || stream.url;
+  const { cookieProfileId, cookieCount } = await syncCookiesIfRequested(cookieTarget, sendCookies);
+  const enq = await enqueueDownload({
+    url: stream.url,
+    engine_override: "yt-dlp",
+    quality_preset: quality === "inherit" ? null : quality,
+    custom_referer: stream.referer || null,
+    user_agent: stream.userAgent || null,
+    cookie_profile_id: cookieProfileId ?? null,
+  });
+  const cookieNote = cookieCount > 0 ? ` · 쿠키 ${cookieCount}개` : "";
+  return {
+    ok: true,
+    jobId: enq.job_id,
+    engine: "yt-dlp",
+    cookieCount,
+    message: `스트림 등록됨: ${stream.filename}${cookieNote}`,
+  };
+}
+
+// ── Context Menu Clicks ────────────────────────────────────────────────────
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  void (async () => {
+    const tabUrl = tab?.url || info.pageUrl || "";
+    const settings = await loadSettings();
+    const autoCookie = await isCookieAutoSyncEnabled(tabUrl);
+    try {
+      if (info.menuItemId === CTX_PAGE && tabUrl) {
+        await handleEnqueuePage(tabUrl, settings.defaultQuality, autoCookie);
+      } else if (info.menuItemId === CTX_ACCOUNT && tab?.id != null && tabUrl) {
+        const account = await detectAccountOnTab(tab.id, tabUrl);
+        if (account) {
+          await handleEnqueueAccount(
+            account.url,
+            account.displayName,
+            settings.defaultQuality,
+            settings.defaultAccountRange > 0 ? settings.defaultAccountRange : null,
+            autoCookie
+          );
+        } else {
+          await handleEnqueuePage(tabUrl, settings.defaultQuality, autoCookie);
+        }
+      } else if (info.menuItemId === CTX_LINK && info.linkUrl) {
+        await handleEnqueuePage(info.linkUrl, settings.defaultQuality, autoCookie, tabUrl);
+      } else if (info.menuItemId === CTX_MEDIA && info.srcUrl) {
+        await handleEnqueuePage(info.srcUrl, settings.defaultQuality, autoCookie, tabUrl);
+      }
+    } catch (err) {
+      console.error("[cmd-ext] context menu action failed:", err);
+    }
+  })();
+});
+
+// ── Popup / Content Message Bridge ─────────────────────────────────────────
+chrome.runtime.onMessage.addListener((msg: ExtensionMessage, _sender, sendResponse) => {
+  void (async () => {
+    try {
+      switch (msg.type) {
+        case "TEST_CONNECTION": {
+          const health = await checkHealth();
+          sendResponse(health);
+          return;
+        }
+        case "GET_TAB_STATE": {
+          const [tabs, health] = await Promise.all([
+            chrome.tabs.query({ active: true, currentWindow: true }),
+            checkHealth(),
+          ]);
+          const tab = tabs[0];
+          const tabId = tab?.id ?? null;
+          const tabUrl = tab?.url ?? "";
+          const tabTitle = tab?.title ?? "";
+          const [detectedAccount, streams, cookieAutoSync] = await Promise.all([
+            tabId != null ? detectAccountOnTab(tabId, tabUrl) : Promise.resolve(null),
+            tabId != null ? getStreamsForTab(tabId) : Promise.resolve([]),
+            isCookieAutoSyncEnabled(tabUrl),
+          ]);
+          const state: TabStateResponse = {
+            connected: health.ok,
+            appVersion: health.appVersion,
+            tabId,
+            tabUrl,
+            tabTitle,
+            hostKey: getHostKey(tabUrl),
+            cookieAutoSync,
+            detectedAccount,
+            streams,
+          };
+          sendResponse(state);
+          return;
+        }
+        case "CLEAR_STREAMS": {
+          await clearStreamsForTab(msg.tabId);
+          sendResponse({ ok: true });
+          return;
+        }
+        case "ENQUEUE_PAGE": {
+          const res = await handleEnqueuePage(
+            msg.url,
+            msg.quality,
+            msg.sendCookies,
+            msg.referer,
+            msg.userAgent
+          );
+          sendResponse(res);
+          return;
+        }
+        case "ENQUEUE_ACCOUNT": {
+          const res = await handleEnqueueAccount(
+            msg.accountUrl,
+            msg.displayName,
+            msg.quality,
+            msg.maxItems,
+            msg.sendCookies
+          );
+          sendResponse(res);
+          return;
+        }
+        case "ENQUEUE_STREAM": {
+          const res = await handleEnqueueStream(msg.stream, msg.quality, msg.sendCookies);
+          sendResponse(res);
+          return;
+        }
+        case "SYNC_COOKIES_ONLY": {
+          const extracted = await extractNetscapeCookiesForUrl(msg.url);
+          if (extracted.cookieCount === 0) {
+            sendResponse({
+              ok: false,
+              message: "이 사이트에서 추출할 쿠키가 없습니다.",
+            } satisfies ActionResult);
+            return;
+          }
+          const synced = await syncBrowserCookies({
+            domain: extracted.domain,
+            netscape_content: extracted.netscapeContent,
+            one_time: false,
+          });
+          sendResponse({
+            ok: true,
+            cookieCount: synced.cookie_summary.cookie_count,
+            message: `쿠키 동기화 완료: ${synced.cookie_profile_id} (${synced.cookie_summary.cookie_count}개)`,
+          } satisfies ActionResult);
+          return;
+        }
+      }
+    } catch (err) {
+      const text = err instanceof Error ? err.message : String(err);
+      sendResponse({ ok: false, message: text } satisfies ActionResult);
+    }
+  })();
+  return true;
+});

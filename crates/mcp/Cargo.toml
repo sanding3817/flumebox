@@ -1,0 +1,24 @@
+[package]
+name = "mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "media_crawler_mcp"
+path = "src/lib.rs"
+
+[[bin]]
+name = "media-crawler-mcp"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+media-crawler-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+
+[dev-dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+tempfile = "3"

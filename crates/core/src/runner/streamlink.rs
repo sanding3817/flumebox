@@ -1,0 +1,816 @@
+use async_trait::async_trait;
+use chrono::Local;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use crate::auth::extract_streamlink_http_cookies;
+use crate::error::{CoreError, CoreResult};
+use crate::filename::sanitize_segment;
+use crate::process::{
+    format_command_line, read_lossy_lines, read_lossy_to_string, spawn_managed_command,
+    GracefulStopKind,
+};
+use crate::profile::EffectiveJobConfig;
+use crate::protocol::{
+    CoreEventPayload, EngineKind, MediaFormatInfo, ProgressPayload, QualityPreset,
+};
+use crate::runner::{
+    ControlSignal, EngineRunner, InspectContext, InspectMetadata, RunnerContext, RunnerResult,
+};
+
+/// Standardized metadata fields exposed by Streamlink plugins via `--json`
+/// (supported across Chzzk, Twitch, YouTube, SOOP, Kick, TwitCasting, etc.).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StreamlinkMetadata {
+    pub id: Option<String>,
+    pub author: Option<String>,
+    pub title: Option<String>,
+    pub category: Option<String>,
+}
+
+/// Live stream recording runner backed by `streamlink`.
+///
+/// - Queries `streamlink --json` before recording to retrieve standard plugin metadata
+///   (`author`, `title`, `id`, `category`) so `{uploader}` / `{playlist_or_uploader}`
+///   folders and recording titles work across all Streamlink-supported sites.
+/// - Records into a crash-safe temporary `.ts` file (`-o <path>.ts`).
+/// - Converts Netscape `cookies.txt` into `--http-cookie KEY=VALUE` arguments
+///   while redacting secret cookie values from logged/persisted command lines.
+/// - Polls the `.ts` file metadata every 1 second to emit `ProgressPayload::Live`
+///   without relying on console output parsing.
+/// - On `ControlSignal::GracefulStop`, terminates streamlink cleanly and returns
+///   the recorded `.ts` as a completed recording so downstream FFmpeg remuxing or
+///   lossless timestamp normalization can finalize the output cleanly.
+pub struct StreamlinkRunner;
+
+/// Maps `QualityPreset` / `custom_format_expr` into a streamlink stream selection expression.
+pub fn select_stream_quality(cfg: &EffectiveJobConfig) -> String {
+    if cfg.quality_preset == QualityPreset::Custom {
+        if let Some(expr) = cfg
+            .custom_format_expr
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+        {
+            return expr.trim().to_string();
+        }
+    }
+    match cfg.quality_preset {
+        QualityPreset::AudioOnly => "audio_only,audio,worst".to_string(),
+        QualityPreset::P2160 => "2160p60,2160p,1440p60,1440p,1080p60,1080p,best".to_string(),
+        QualityPreset::P1440 => "1440p60,1440p,1080p60,1080p,best".to_string(),
+        QualityPreset::P1080 => "1080p60,1080p,720p60,720p,best".to_string(),
+        QualityPreset::P720 => "720p60,720p,480p,best".to_string(),
+        QualityPreset::P480 => "480p,360p,best".to_string(),
+        QualityPreset::Best | QualityPreset::Inherit | QualityPreset::Custom => "best".to_string(),
+    }
+}
+
+/// Extracts host domain from a URL for Netscape cookie domain matching.
+pub fn extract_url_domain(url_str: &str) -> Option<String> {
+    url::Url::parse(url_str.trim())
+        .ok()
+        .and_then(|u| u.host_str().map(|h| h.to_ascii_lowercase()))
+}
+
+/// Derives a clean, human-readable label (e.g. channel ID / username / host) from a live URL.
+pub fn derive_live_label(url_str: &str) -> String {
+    if let Ok(parsed) = url::Url::parse(url_str.trim()) {
+        let seg = parsed
+            .path_segments()
+            .and_then(|segs| segs.filter(|s| !s.is_empty()).last())
+            .map(str::to_string);
+        if let Some(s) = seg {
+            if !s.eq_ignore_ascii_case("live") && !s.eq_ignore_ascii_case("watch") {
+                return s;
+            }
+        }
+        if let Some(host) = parsed.host_str() {
+            return host.trim_start_matches("www.").to_string();
+        }
+    }
+    "live_stream".to_string()
+}
+
+/// Resolves the destination directory for a live recording by expanding `folder_template`
+/// tokens (`{site}`, `{uploader}`, `{playlist_or_uploader}`, `{playlist}`, `{subcategory}`,
+/// `{date}`, `{id}`) using Streamlink plugin metadata (falling back to URL channel ID).
+pub fn resolve_live_output_dir(
+    url_str: &str,
+    cfg: &EffectiveJobConfig,
+    meta: Option<&StreamlinkMetadata>,
+) -> PathBuf {
+    let policy = &cfg.filename_policy;
+    let tpl = policy.folder_template.trim();
+    let fallback_label = derive_live_label(url_str);
+
+    let uploader_raw = meta
+        .and_then(|m| m.author.as_deref())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&fallback_label);
+    let category_raw = meta
+        .and_then(|m| m.category.as_deref())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("");
+    let id_raw = meta
+        .and_then(|m| m.id.as_deref())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&fallback_label);
+
+    let mut dir = if tpl.is_empty() {
+        cfg.output_dir.clone()
+    } else {
+        let clean_site = sanitize_segment(
+            &cfg.site_display_name,
+            80,
+            policy.emoji_policy,
+            policy.forbidden_char_policy,
+        );
+        let site_val = if clean_site.is_empty() {
+            "Media".to_string()
+        } else {
+            clean_site
+        };
+        let clean_uploader = sanitize_segment(
+            uploader_raw,
+            80,
+            policy.emoji_policy,
+            policy.forbidden_char_policy,
+        );
+        let uploader_val = if clean_uploader.is_empty() {
+            "Unknown".to_string()
+        } else {
+            clean_uploader
+        };
+        let clean_category = sanitize_segment(
+            category_raw,
+            80,
+            policy.emoji_policy,
+            policy.forbidden_char_policy,
+        );
+        let clean_id = sanitize_segment(
+            id_raw,
+            80,
+            policy.emoji_policy,
+            policy.forbidden_char_policy,
+        );
+        let date_str = Local::now().format("%Y%m%d").to_string();
+
+        let mut base = cfg.download_root.clone();
+        for seg in tpl
+            .replace('\\', "/")
+            .split('/')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            let rendered = seg
+                .replace("{site}", &site_val)
+                .replace("{playlist_or_uploader}", &uploader_val)
+                .replace("{uploader}", &uploader_val)
+                .replace("{playlist}", &clean_category)
+                .replace("{subcategory}", &clean_category)
+                .replace("{date}", &date_str)
+                .replace("{id}", &clean_id);
+            let clean_seg = sanitize_segment(
+                &rendered,
+                80,
+                policy.emoji_policy,
+                policy.forbidden_char_policy,
+            );
+            if !clean_seg.is_empty() {
+                base.push(clean_seg);
+            }
+        }
+        base
+    };
+
+    if policy.split_media_folders {
+        let already = dir
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(|n| n.eq_ignore_ascii_case("Videos"))
+            .unwrap_or(false);
+        if !already {
+            dir.push("Videos");
+        }
+    }
+    dir
+}
+
+/// Builds a unique `.ts` recording path honoring `folder_template`, `split_media_folders`,
+/// plugin metadata (`author`/`title`), sanitization policy, and suffix.
+pub fn build_ts_output_path(url_str: &str, cfg: &EffectiveJobConfig) -> PathBuf {
+    build_ts_output_path_with_meta(url_str, cfg, None)
+}
+
+pub fn build_ts_output_path_with_meta(
+    url_str: &str,
+    cfg: &EffectiveJobConfig,
+    meta: Option<&StreamlinkMetadata>,
+) -> PathBuf {
+    let base_dir = resolve_live_output_dir(url_str, cfg, meta);
+    let stamp = Local::now().format("%Y%m%d_%H%M%S").to_string();
+    let fallback_label = derive_live_label(url_str);
+
+    let title_or_author = meta
+        .and_then(|m| {
+            let t = m.title.as_deref().map(str::trim).filter(|s| !s.is_empty());
+            let a = m.author.as_deref().map(str::trim).filter(|s| !s.is_empty());
+            t.or(a)
+        })
+        .unwrap_or(&fallback_label);
+
+    let clean_label = sanitize_segment(
+        title_or_author,
+        cfg.filename_policy.max_title_length.clamp(30, 120),
+        cfg.filename_policy.emoji_policy,
+        cfg.filename_policy.forbidden_char_policy,
+    );
+    let label = if clean_label.is_empty() {
+        "live".to_string()
+    } else {
+        clean_label
+    };
+    let stem = format!("{stamp}_{label}_live{}", cfg.filename_suffix);
+    let initial = base_dir.join(format!("{stem}.ts"));
+    if !initial.exists() {
+        return initial;
+    }
+    for idx in 1..=999 {
+        let candidate = base_dir.join(format!("{stem}_{idx}.ts"));
+        if !candidate.exists() {
+            return candidate;
+        }
+    }
+    initial
+}
+
+pub fn format_live_card_title(url_str: &str, meta: Option<&StreamlinkMetadata>) -> String {
+    let author = meta
+        .and_then(|m| m.author.as_deref())
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let title = meta
+        .and_then(|m| m.title.as_deref())
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    match (author, title) {
+        (Some(a), Some(t)) => format!("LIVE · {a} - {t}"),
+        (Some(a), None) => format!("LIVE · {a}"),
+        (None, Some(t)) => format!("LIVE · {t}"),
+        (None, None) => format!("LIVE · {}", derive_live_label(url_str)),
+    }
+}
+
+/// Builds the full `streamlink` argument vector for recording into `ts_output_path`.
+///
+/// NOTE: The returned vector contains real `--http-cookie KEY=VALUE` pairs for execution.
+/// Always pass it through `redact_streamlink_args()` before logging or storing `command_line`.
+pub fn build_streamlink_args(
+    url: &str,
+    cfg: &EffectiveJobConfig,
+    ts_output_path: &Path,
+    cookie_file: Option<&Path>,
+) -> CoreResult<Vec<String>> {
+    let mut args = vec![
+        "--force".to_string(),
+        "--loglevel".to_string(),
+        "info".to_string(),
+        "-o".to_string(),
+        ts_output_path.to_string_lossy().to_string(),
+    ];
+
+    if !cfg.binaries.ffmpeg.trim().is_empty() {
+        args.push("--ffmpeg-ffmpeg".to_string());
+        args.push(cfg.binaries.ffmpeg.clone());
+    }
+
+    if let Some(proxy) = cfg.proxy.as_deref().filter(|s| !s.trim().is_empty()) {
+        args.push("--http-proxy".to_string());
+        args.push(proxy.trim().to_string());
+    }
+
+    if let Some(ua) = cfg.user_agent.as_deref().filter(|s| !s.trim().is_empty()) {
+        args.push("--http-header".to_string());
+        args.push(format!("User-Agent={}", ua.trim()));
+    }
+
+    if let Some(cfile) = cookie_file {
+        if let Some(domain) = extract_url_domain(url) {
+            let pairs = extract_streamlink_http_cookies(cfile, &domain)?;
+            for (k, v) in pairs {
+                args.push("--http-cookie".to_string());
+                args.push(format!("{k}={v}"));
+            }
+        }
+    }
+
+    for extra in &cfg.streamlink_extra_args {
+        let trimmed = extra.trim();
+        if !trimmed.is_empty() {
+            args.push(trimmed.to_string());
+        }
+    }
+
+    args.push(url.to_string());
+    args.push(select_stream_quality(cfg));
+    Ok(args)
+}
+
+/// Builds `streamlink --json` arguments for live metadata/stream discovery.
+pub fn build_inspect_args(
+    url: &str,
+    cfg: &EffectiveJobConfig,
+    cookie_file: Option<&Path>,
+) -> CoreResult<Vec<String>> {
+    let mut args = vec!["--json".to_string()];
+    if let Some(proxy) = cfg.proxy.as_deref().filter(|s| !s.trim().is_empty()) {
+        args.push("--http-proxy".to_string());
+        args.push(proxy.trim().to_string());
+    }
+    if let Some(ua) = cfg.user_agent.as_deref().filter(|s| !s.trim().is_empty()) {
+        args.push("--http-header".to_string());
+        args.push(format!("User-Agent={}", ua.trim()));
+    }
+    if let Some(cfile) = cookie_file {
+        if let Some(domain) = extract_url_domain(url) {
+            let pairs = extract_streamlink_http_cookies(cfile, &domain)?;
+            for (k, v) in pairs {
+                args.push("--http-cookie".to_string());
+                args.push(format!("{k}={v}"));
+            }
+        }
+    }
+    for extra in &cfg.streamlink_extra_args {
+        let trimmed = extra.trim();
+        if !trimmed.is_empty() {
+            args.push(trimmed.to_string());
+        }
+    }
+    args.push(url.to_string());
+    Ok(args)
+}
+
+/// Redacts raw cookie values in `--http-cookie KEY=VALUE` arguments so session tokens
+/// never leak into DB `command_line`, logs, CLI JSON, GUI, or MCP responses.
+pub fn redact_streamlink_args(args: &[String]) -> Vec<String> {
+    let mut out = Vec::with_capacity(args.len());
+    let mut redact_next = false;
+    for arg in args {
+        if redact_next {
+            let masked = match arg.split_once('=') {
+                Some((k, _)) => format!("{k}=[REDACTED]"),
+                None => "[REDACTED]".to_string(),
+            };
+            out.push(masked);
+            redact_next = false;
+        } else if arg == "--http-cookie" {
+            out.push(arg.clone());
+            redact_next = true;
+        } else if let Some(rest) = arg.strip_prefix("--http-cookie=") {
+            let masked = match rest.split_once('=') {
+                Some((k, _)) => format!("--http-cookie={k}=[REDACTED]"),
+                None => "--http-cookie=[REDACTED]".to_string(),
+            };
+            out.push(masked);
+        } else {
+            out.push(arg.clone());
+        }
+    }
+    out
+}
+
+/// Computes `ProgressPayload::Live` from two consecutive `.ts` file size polls.
+///
+/// `bitrate_bps` is instantaneous bits per second (`delta_bytes * 8 / delta_secs`).
+pub fn compute_live_progress(
+    prev_bytes: u64,
+    curr_bytes: u64,
+    delta_secs: f64,
+    elapsed_sec: u64,
+) -> ProgressPayload {
+    let delta_bytes = curr_bytes.saturating_sub(prev_bytes);
+    let bitrate_bps = if delta_secs > 0.01 {
+        let bps = (delta_bytes as f64 * 8.0) / delta_secs;
+        if bps.is_finite() && bps >= 0.0 {
+            Some(bps)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    ProgressPayload::Live {
+        elapsed_sec,
+        recorded_bytes: curr_bytes,
+        bitrate_bps,
+    }
+}
+
+/// Parses `streamlink --json` metadata fields (`id`, `author`, `title`, `category`).
+pub fn parse_streamlink_metadata(raw: &str) -> CoreResult<StreamlinkMetadata> {
+    let v: serde_json::Value = serde_json::from_str(raw.trim())
+        .map_err(|e| CoreError::Process(format!("failed to parse streamlink --json: {e}")))?;
+
+    if let Some(err) = v.get("error").and_then(|e| e.as_str()) {
+        return Err(CoreError::Process(format!("streamlink: {err}")));
+    }
+
+    let meta = v.get("metadata");
+    let pick = |key: &str| -> Option<String> {
+        meta.and_then(|m| m.get(key))
+            .and_then(|val| {
+                val.as_str()
+                    .map(str::to_string)
+                    .or_else(|| val.as_i64().map(|n| n.to_string()))
+                    .or_else(|| val.as_u64().map(|n| n.to_string()))
+            })
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+    };
+
+    Ok(StreamlinkMetadata {
+        id: pick("id"),
+        author: pick("author"),
+        title: pick("title"),
+        category: pick("category").or_else(|| pick("game")),
+    })
+}
+
+/// Parses `streamlink --json` output into `InspectMetadata`.
+pub fn parse_inspect_json(raw: &str) -> CoreResult<InspectMetadata> {
+    let meta = parse_streamlink_metadata(raw)?;
+    let v: serde_json::Value = serde_json::from_str(raw.trim())
+        .map_err(|e| CoreError::Process(format!("failed to parse streamlink --json: {e}")))?;
+
+    let mut formats = Vec::new();
+    if let Some(streams) = v.get("streams").and_then(|s| s.as_object()) {
+        for (name, stream_obj) in streams {
+            let kind = stream_obj
+                .get("type")
+                .and_then(|t| t.as_str())
+                .map(str::to_string);
+            let is_audio = name.to_ascii_lowercase().contains("audio");
+            formats.push(MediaFormatInfo {
+                format_id: name.clone(),
+                ext: Some("ts".to_string()),
+                resolution: Some(name.clone()),
+                fps: None,
+                vcodec: None,
+                acodec: None,
+                filesize: None,
+                filesize_approx: None,
+                tbr: None,
+                has_video: !is_audio,
+                has_audio: true,
+                note: kind,
+            });
+        }
+    }
+
+    Ok(InspectMetadata {
+        title: meta.title,
+        uploader: meta.author,
+        thumbnail_url: None,
+        duration_sec: None,
+        item_count: Some(1),
+        formats,
+        warnings: Vec::new(),
+    })
+}
+
+fn ensure_streamlink_configured(cfg: &EffectiveJobConfig) -> CoreResult<String> {
+    let bin = cfg.binaries.streamlink.trim();
+    if bin.is_empty() {
+        return Err(CoreError::Config(
+            "streamlink 실행 파일 경로가 설정되지 않았습니다. 설정 → Tools에서 streamlink.exe 경로를 지정하세요."
+                .to_string(),
+        ));
+    }
+    if crate::updater::is_windows_installer_binary(Path::new(bin)) {
+        return Err(CoreError::Config(
+            "선택된 streamlink 바이너리가 설치 프로그램입니다. 설치 후 실제 streamlink.exe 경로를 지정하세요."
+                .to_string(),
+        ));
+    }
+    Ok(bin.to_string())
+}
+
+async fn fetch_pre_record_metadata(
+    bin: &str,
+    url: &str,
+    cfg: &EffectiveJobConfig,
+    cookie_file: Option<&Path>,
+) -> Option<StreamlinkMetadata> {
+    let args = build_inspect_args(url, cfg, cookie_file).ok()?;
+    let mut proc = spawn_managed_command(bin, &args, None, &[], false).ok()?;
+    let stdout = proc.stdout.take();
+    let out_task = tokio::spawn(async move {
+        match stdout {
+            Some(s) => read_lossy_to_string(s).await,
+            None => String::new(),
+        }
+    });
+    match tokio::time::timeout(Duration::from_secs(10), proc.child.wait()).await {
+        Ok(Ok(_)) => {
+            let out = out_task.await.unwrap_or_default();
+            parse_streamlink_metadata(&out).ok()
+        }
+        _ => {
+            proc.controller.force_kill();
+            None
+        }
+    }
+}
+
+#[async_trait]
+impl EngineRunner for StreamlinkRunner {
+    fn engine_kind(&self) -> EngineKind {
+        EngineKind::Streamlink
+    }
+
+    async fn inspect(&self, ctx: &InspectContext) -> CoreResult<InspectMetadata> {
+        let bin = ensure_streamlink_configured(&ctx.config)?;
+        let args = build_inspect_args(&ctx.url, &ctx.config, ctx.cookie_file.as_deref())?;
+        let mut proc = spawn_managed_command(&bin, &args, None, &[], false)?;
+        let stdout = proc.stdout.take();
+        let stderr = proc.stderr.take();
+
+        let out_task = tokio::spawn(async move {
+            match stdout {
+                Some(s) => read_lossy_to_string(s).await,
+                None => String::new(),
+            }
+        });
+        let err_task = tokio::spawn(async move {
+            match stderr {
+                Some(s) => read_lossy_to_string(s).await,
+                None => String::new(),
+            }
+        });
+
+        let status = match tokio::time::timeout(Duration::from_secs(20), proc.child.wait()).await {
+            Ok(Ok(s)) => s,
+            Ok(Err(e)) => return Err(CoreError::Process(e.to_string())),
+            Err(_) => {
+                proc.controller.force_kill();
+                return Err(CoreError::Process(
+                    "streamlink --json timed out".to_string(),
+                ));
+            }
+        };
+
+        let out = out_task.await.unwrap_or_default();
+        let err = err_task.await.unwrap_or_default();
+        if !out.trim().is_empty() {
+            if let Ok(parsed) = parse_inspect_json(&out) {
+                return Ok(parsed);
+            }
+        }
+        if !status.success() {
+            let msg = err
+                .lines()
+                .rev()
+                .find(|l| !l.trim().is_empty())
+                .or_else(|| out.lines().rev().find(|l| !l.trim().is_empty()))
+                .unwrap_or("streamlink inspect failed");
+            return Err(CoreError::Process(msg.to_string()));
+        }
+        parse_inspect_json(&out)
+    }
+
+    async fn execute(&self, ctx: &RunnerContext) -> CoreResult<RunnerResult> {
+        let bin = ensure_streamlink_configured(&ctx.config)?;
+
+        // Fetch standardized Streamlink plugin metadata (`author`, `title`, `id`, `category`)
+        // before creating the output path so `{uploader}` folders and card titles populate cleanly.
+        let pre_meta = fetch_pre_record_metadata(
+            &bin,
+            &ctx.url,
+            &ctx.config,
+            ctx.cookie_file.as_deref(),
+        )
+        .await;
+
+        let ts_path = build_ts_output_path_with_meta(&ctx.url, &ctx.config, pre_meta.as_ref());
+        if let Some(parent) = ts_path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+
+        let live_title = format_live_card_title(&ctx.url, pre_meta.as_ref());
+        ctx.emit_event(CoreEventPayload::Metadata {
+            title: Some(live_title.clone()),
+            thumbnail_url: None,
+        });
+
+        let args = build_streamlink_args(
+            &ctx.url,
+            &ctx.config,
+            &ts_path,
+            ctx.cookie_file.as_deref(),
+        )?;
+        let redacted_args = redact_streamlink_args(&args);
+        let safe_cmd_line = format_command_line(&bin, &redacted_args);
+        ctx.record_command(safe_cmd_line.clone());
+
+        let mut proc = spawn_managed_command(&bin, &args, None, &[], false)?;
+        let stdout = proc.stdout.take();
+        let stderr = proc.stderr.take();
+        let controller = proc.controller.clone();
+
+        let emit_out = ctx.emit.clone();
+        let out_task = tokio::spawn(async move {
+            if let Some(s) = stdout {
+                read_lossy_lines(s, |line| {
+                    if !line.trim().is_empty() {
+                        emit_out(CoreEventPayload::Log {
+                            stream: "stdout".to_string(),
+                            line,
+                        });
+                    }
+                })
+                .await;
+            }
+        });
+
+        let emit_err = ctx.emit.clone();
+        let err_task = tokio::spawn(async move {
+            let mut last_err = String::new();
+            if let Some(s) = stderr {
+                read_lossy_lines(s, |line| {
+                    if !line.trim().is_empty() {
+                        last_err = line.clone();
+                        emit_err(CoreEventPayload::Log {
+                            stream: "stderr".to_string(),
+                            line,
+                        });
+                    }
+                })
+                .await;
+            }
+            last_err
+        });
+
+        let mut control_rx = ctx.control_rx.clone();
+        let started = Instant::now();
+        let mut last_poll = Instant::now();
+        let mut last_bytes: u64 = 0;
+        let mut poll_ticker = tokio::time::interval(Duration::from_secs(1));
+        poll_ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+        let mut graceful_stop_requested = false;
+        let mut force_kill_requested = false;
+
+        let exit_status = loop {
+            tokio::select! {
+                res = proc.child.wait() => {
+                    break res.map_err(|e| CoreError::Process(e.to_string()))?;
+                }
+                _ = poll_ticker.tick() => {
+                    let curr_bytes = fs::metadata(&ts_path).map(|m| m.len()).unwrap_or(0);
+                    let now = Instant::now();
+                    let delta_secs = now.duration_since(last_poll).as_secs_f64();
+                    let elapsed_sec = started.elapsed().as_secs();
+                    let progress = compute_live_progress(last_bytes, curr_bytes, delta_secs, elapsed_sec);
+                    last_bytes = curr_bytes;
+                    last_poll = now;
+                    ctx.emit_event(CoreEventPayload::Progress { progress });
+                }
+                changed = control_rx.changed() => {
+                    if changed.is_err() {
+                        continue;
+                    }
+                    let sig = *control_rx.borrow();
+                    match sig {
+                        ControlSignal::Run => {}
+                        ControlSignal::GracefulStop => {
+                            graceful_stop_requested = true;
+                            ctx.emit_event(CoreEventPayload::Log {
+                                stream: "system".to_string(),
+                                line: "Graceful stop requested: finalizing live .ts stream...".to_string(),
+                            });
+                            controller.send_graceful_stop(GracefulStopKind::CtrlBreak).await;
+                            let waited = tokio::time::timeout(Duration::from_secs(5), proc.child.wait()).await;
+                            match waited {
+                                Ok(Ok(s)) => break s,
+                                _ => {
+                                    controller.force_kill();
+                                    break proc.child.wait().await.map_err(|e| CoreError::Process(e.to_string()))?;
+                                }
+                            }
+                        }
+                        ControlSignal::ForceKill => {
+                            force_kill_requested = true;
+                            controller.force_kill();
+                            break proc.child.wait().await.map_err(|e| CoreError::Process(e.to_string()))?;
+                        }
+                    }
+                }
+            }
+        };
+
+        let _ = out_task.await;
+        let last_err = err_task.await.unwrap_or_default();
+
+        let recorded_size = fs::metadata(&ts_path).map(|m| m.len()).unwrap_or(0);
+        let ts_path_str = ts_path.to_string_lossy().to_string();
+
+        // Final live progress snapshot
+        if recorded_size > 0 {
+            ctx.emit_event(CoreEventPayload::Progress {
+                progress: ProgressPayload::Live {
+                    elapsed_sec: started.elapsed().as_secs(),
+                    recorded_bytes: recorded_size,
+                    bitrate_bps: None,
+                },
+            });
+        }
+
+        if force_kill_requested {
+            let saved = if recorded_size > 0 {
+                vec![ts_path_str]
+            } else {
+                let _ = fs::remove_file(&ts_path);
+                Vec::new()
+            };
+            return Ok(RunnerResult {
+                saved_files: saved,
+                skipped_count: 0,
+                command_line: safe_cmd_line,
+                title: Some(live_title),
+                thumbnail_url: None,
+                cancelled: true,
+                graceful_cancel: false,
+            });
+        }
+
+        if graceful_stop_requested {
+            if recorded_size > 0 {
+                // Graceful stop on a live stream with recorded data saves & finalizes cleanly.
+                ctx.emit_event(CoreEventPayload::ItemSaved {
+                    path: ts_path_str.clone(),
+                    item_index: 1,
+                    total_items: Some(1),
+                    skipped: false,
+                });
+                return Ok(RunnerResult {
+                    saved_files: vec![ts_path_str],
+                    skipped_count: 0,
+                    command_line: safe_cmd_line,
+                    title: Some(live_title),
+                    thumbnail_url: None,
+                    cancelled: false,
+                    graceful_cancel: true,
+                });
+            }
+            let _ = fs::remove_file(&ts_path);
+            return Ok(RunnerResult {
+                saved_files: Vec::new(),
+                skipped_count: 0,
+                command_line: safe_cmd_line,
+                title: Some(live_title),
+                thumbnail_url: None,
+                cancelled: true,
+                graceful_cancel: true,
+            });
+        }
+
+        if !exit_status.success() && recorded_size == 0 {
+            let _ = fs::remove_file(&ts_path);
+            return Err(CoreError::Process(format!(
+                "streamlink exited with {:?}: {}",
+                exit_status.code(),
+                if last_err.is_empty() {
+                    "live stream unavailable or failed".to_string()
+                } else {
+                    last_err
+                }
+            )));
+        }
+
+        let mut saved_files = Vec::new();
+        if recorded_size > 0 {
+            ctx.emit_event(CoreEventPayload::ItemSaved {
+                path: ts_path_str.clone(),
+                item_index: 1,
+                total_items: Some(1),
+                skipped: false,
+            });
+            saved_files.push(ts_path_str);
+        }
+
+        Ok(RunnerResult {
+            saved_files,
+            skipped_count: 0,
+            command_line: safe_cmd_line,
+            title: Some(live_title),
+            thumbnail_url: None,
+            cancelled: false,
+            graceful_cancel: false,
+        })
+    }
+}

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flumebox</title>
+  <link rel="stylesheet" href="src/popup/popup.css" />
+</head>
+<body>
+  <div class="popup-shell">
+    <!-- Top Header -->
+    <header class="pop-header">
+      <div class="brand-group">
+        <span class="brand-title">Flumebox</span>
+        <span class="conn-badge offline" id="conn-badge">🔴 앱 미실행</span>
+      </div>
+      <button type="button" class="icon-btn" id="btn-toggle-settings" title="RPC 연결 설정">⚙</button>
+    </header>
+
+    <!-- Collapsible RPC Settings Panel -->
+    <section class="settings-panel hidden" id="settings-panel">
+      <div class="settings-title">로컬 HTTP RPC 연결 설정</div>
+      <label class="field">
+        <span>RPC 주소</span>
+        <input type="text" id="cfg-rpc-url" class="mono" placeholder="http://127.0.0.1:18765" />
+      </label>
+      <label class="field">
+        <span>인증 토큰 (Bearer)</span>
+        <input type="password" id="cfg-rpc-token" class="mono" placeholder="앱 설정 > Tools에서 복사" />
+      </label>
+      <div class="settings-actions">
+        <button type="button" class="btn-subtle btn-sm" id="btn-paste-pairing">연동 정보 붙여넣기</button>
+        <button type="button" class="btn-primary btn-sm" id="btn-save-cfg">저장 및 테스트</button>
+      </div>
+      <div class="cfg-feedback" id="cfg-feedback"></div>
+    </section>
+
+    <!-- Section 1: Current Page & Detected Account -->
+    <section class="card">
+      <div class="page-info">
+        <div class="page-title" id="page-title">현재 탭 정보를 불러오는 중...</div>
+        <div class="page-url mono" id="page-url">-</div>
+      </div>
+
+      <div class="action-row">
+        <select id="sel-quality" class="quality-select" title="영상 화질 선택">
+          <option value="inherit">기본값</option>
+          <option value="best">최고</option>
+          <option value="p1080">1080p</option>
+          <option value="p720">720p</option>
+          <option value="audio_only">음원만</option>
+        </select>
+        <button type="button" class="btn-primary flex-1" id="btn-dl-page">현재 페이지 받기</button>
+      </div>
+
+      <!-- Highlighted Detected Account Card -->
+      <div class="account-card hidden" id="account-card">
+        <div class="account-head">
+          <span class="account-label" id="account-label">👤 감지된 계정</span>
+          <span class="site-pill" id="account-site">-</span>
+        </div>
+        <div class="account-url mono" id="account-url">-</div>
+        <div class="action-row">
+          <select id="sel-account-range" class="range-select" title="계정 수집 범위 제한">
+            <option value="50">최근 50개</option>
+            <option value="30">최근 30개</option>
+            <option value="100">최근 100개</option>
+            <option value="0">전체</option>
+            <option value="custom">직접 입력</option>
+          </select>
+          <input type="number" id="input-account-range" class="range-input hidden" min="1" placeholder="개수" value="50" />
+          <button type="button" class="btn-accent flex-1" id="btn-dl-account">이 계정 받기</button>
+        </div>
+      </div>
+
+      <div class="cookie-bar">
+        <label class="toggle-check">
+          <input type="checkbox" id="chk-send-cookies" checked />
+          <span>현재 사이트 쿠키 함께 전송</span>
+        </label>
+        <button type="button" class="btn-subtle btn-xs" id="btn-sync-cookies">쿠키만 동기화</button>
+      </div>
+    </section>
+
+    <!-- Section 2: IDM-style Sniffed Media Streams -->
+    <section class="card streams-card">
+      <div class="section-head">
+        <div class="section-title">
+          <span>감지된 미디어 스트림</span>
+          <span class="count-pill" id="stream-count">0</span>
+        </div>
+        <button type="button" class="btn-subtle btn-xs" id="btn-clear-streams">비우기</button>
+      </div>
+      <div class="stream-list" id="stream-list">
+        <div class="stream-empty">아직 감지된 .m3u8 / .mpd / .mp4 스트림이 없습니다.</div>
+      </div>
+    </section>
+
+    <!-- Bottom Mini Toast Status -->
+    <footer class="toast-bar" id="toast-bar">
+      <span id="toast-text">준비됨</span>
+    </footer>
+  </div>
+
+  <script type="module" src="src/popup/popup.ts"></script>
+</body>
+</html>
