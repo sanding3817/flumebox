@@ -1,12 +1,13 @@
 {
   "name": "flumebox-extension",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
   "type": "module",
   "description": "Manifest V3 browser extension for Flumebox (local HTTP JSON-RPC)",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && node scripts/build.mjs"
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "sign:firefox": "node scripts/sign-firefox.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.10",

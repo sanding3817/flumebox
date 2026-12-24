@@ -25,6 +25,8 @@ downloads/
 .rpc_token
 .rpc_state.json
 cookies.txt
+.env.amo
+.env*.local
 
 # OS junk
 .DS_Store
