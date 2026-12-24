@@ -438,6 +438,8 @@ pub struct SiteProfile {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub description_i18n: BTreeMap<String, String>,
     #[serde(default = "default_enabled")]
     pub enabled: bool,
     #[serde(default)]
@@ -1428,12 +1430,20 @@ pub fn detect_deno_binary(yt_dlp_path: &str) -> Option<String> {
     None
 }
 
+fn localized_map<const N: usize>(entries: [(&str, &str); N]) -> BTreeMap<String, String> {
+    entries
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect()
+}
+
 pub fn default_sample_profiles() -> Vec<SiteProfile> {
     let youtube = SiteProfile {
         schema_version: 1,
         id: "youtube".to_string(),
         name: "YouTube".to_string(),
         description: None,
+        description_i18n: BTreeMap::new(),
         enabled: true,
         match_patterns: vec![
             r"^https?://(www\.|m\.|music\.)?youtube\.com/.*".to_string(),
@@ -1488,6 +1498,7 @@ pub fn default_sample_profiles() -> Vec<SiteProfile> {
         id: "x_twitter".to_string(),
         name: "X (Twitter)".to_string(),
         description: None,
+        description_i18n: BTreeMap::new(),
         enabled: true,
         match_patterns: vec![r"^https?://(www\.)?(x|twitter)\.com/.*".to_string()],
         routing: SiteRouting {
@@ -1547,6 +1558,7 @@ pub fn default_sample_profiles() -> Vec<SiteProfile> {
         id: "pixiv".to_string(),
         name: "Pixiv".to_string(),
         description: None,
+        description_i18n: BTreeMap::new(),
         enabled: true,
         match_patterns: vec![r"^https?://(www\.)?pixiv\.net/.*".to_string()],
         routing: SiteRouting {
@@ -1608,6 +1620,28 @@ pub fn default_sample_profiles() -> Vec<SiteProfile> {
         id: "instagram".to_string(),
         name: "Instagram".to_string(),
         description: None,
+        description_i18n: localized_map([
+            (
+                "ko",
+                "이 프로파일의 기본 설정(동시 1개, 파일 간 대기 3~7초, API 요청 대기 6~12초, 429 대기 120초, 중복 20회 시 중단)은 Instagram 계정 차단·일시 제한(HTTP 429)을 피하기 위해 의도적으로 보수적으로 잡혀 있습니다.\n속도를 높이려면 위 대기 시간을 줄일 수 있지만 차단 위험이 커질 수 있으며, 대부분 게시물 수집에는 로그인 쿠키(cookies.txt)가 필요합니다.",
+            ),
+            (
+                "en",
+                "These defaults (max concurrency 1, file delay 3-7s, API request delay 6-12s, HTTP 429 backoff 120s, abort after 20 duplicates) are intentionally conservative to protect your account from Instagram rate limits and temporary blocks.\nYou can lower these delays for faster downloads at your own risk. Most content requires login cookies (cookies.txt).",
+            ),
+            (
+                "ja",
+                "このプロファイルの初期値（同時実行 1、ファイル間待機 3〜7秒、API リクエスト待機 6〜12秒、HTTP 429 バックオフ 120秒、20件連続重複で中断）は、Instagram のレート制限やアカウントの一時制限を防ぐため意図的に保守的に設定されています。\n高速化したい場合は待機時間を短くできますが、制限リスクが高まります。ほとんどの投稿の取得にはログイン Cookie (cookies.txt) が必要です。",
+            ),
+            (
+                "zh-CN",
+                "此配置的默认值（最大并发 1、文件间延迟 3-7 秒、API 请求延迟 6-12 秒、HTTP 429 退避 120 秒、连续跳过 20 次后中止）刻意采用保守设置，以避免触发 Instagram 速率限制或账号临时限制。\n如需更快下载可自行调低延迟（需自担风控风险）。大多数内容需要登录 Cookie (cookies.txt)。",
+            ),
+            (
+                "zh-TW",
+                "此設定檔的預設值（最大並行 1、檔案間延遲 3-7 秒、API 請求延遲 6-12 秒、HTTP 429 退避 120 秒、連續略過 20 次後中止）刻意採用保守設定，以避免觸發 Instagram 速率限制或帳號暫時限制。\n如需更快下載可自行調低延遲（需自負風控風險）。大多數內容需要登入 Cookie (cookies.txt)。",
+            ),
+        ]),
         enabled: true,
         match_patterns: vec![
             r"^https?://(www\.|m\.)?instagram\.com/.*".to_string(),
@@ -1666,13 +1700,29 @@ pub fn default_sample_profiles() -> Vec<SiteProfile> {
         schema_version: 1,
         id: "soop".to_string(),
         name: "SOOP".to_string(),
-        description: Some(
-            "로그인 방송이나 비밀번호 방 녹화 시 아래 '추가 CLI 인자' 칸에 입력하세요.\n\
-             • 계정 로그인: --soop-username 아이디 --soop-password 비밀번호\n\
-             • 비밀번호 방: --soop-stream-password 방비밀번호\n\
-             (비밀번호·토큰 값은 로그 콘솔과 DB 기록에서 자동으로 [REDACTED] 마스킹됩니다.)"
-                .to_string(),
-        ),
+        description: None,
+        description_i18n: localized_map([
+            (
+                "ko",
+                "로그인 방송이나 비밀번호 방 녹화 시 아래 '추가 CLI 인자' 칸에 입력하세요.\n• 계정 로그인: --soop-username 아이디 --soop-password 비밀번호\n• 비밀번호 방: --soop-stream-password 방비밀번호\n(비밀번호·토큰 값은 로그 콘솔과 DB 기록에서 자동으로 [REDACTED] 마스킹됩니다.)",
+            ),
+            (
+                "en",
+                "For login-only streams or password-protected rooms on SOOP, enter these flags in 'Extra CLI Args' below:\n• Account login: --soop-username YOUR_ID --soop-password YOUR_PW\n• Room password: --soop-stream-password ROOM_PW\n(Passwords and tokens are automatically masked as [REDACTED] in logs and history.)",
+            ),
+            (
+                "ja",
+                "SOOP のログイン限定配信やパスワード付き配信を録画する場合は、下の「追加 CLI 引数」に入力してください。\n• アカウントログイン: --soop-username ID --soop-password PW\n• 配信パスワード: --soop-stream-password 部屋のパスワード\n（パスワードやトークンはログコンソールと履歴 DB で自動的に [REDACTED] マスクされます。）",
+            ),
+            (
+                "zh-CN",
+                "录制 SOOP 需要登录或设密码的直播间时，请在下方「额外 CLI 参数」中填写：\n• 账号登录: --soop-username 账号 --soop-password 密码\n• 房间密码: --soop-stream-password 房间密码\n（密码和令牌会在日志与数据库记录中自动脱敏为 [REDACTED]。）",
+            ),
+            (
+                "zh-TW",
+                "錄製 SOOP 需要登入或設有密碼的直播間時，請在下方「額外 CLI 參數」中填寫：\n• 帳號登入: --soop-username 帳號 --soop-password 密碼\n• 房間密碼: --soop-stream-password 房間密碼\n（密碼與權杖會在日誌與資料庫紀錄中自動遮罩為 [REDACTED]。）",
+            ),
+        ]),
         enabled: true,
         match_patterns: vec![
             r"^https?://(www\.)?play\.sooplive\.(com|co\.kr)/.*".to_string(),

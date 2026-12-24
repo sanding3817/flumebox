@@ -226,6 +226,7 @@ export interface SiteProfile {
   id: string;
   name: string;
   description?: string | null;
+  description_i18n?: Record<string, string>;
   enabled: boolean;
   match_patterns: string[];
   routing: SiteRouting;
