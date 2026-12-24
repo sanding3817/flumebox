@@ -10,7 +10,7 @@
   <p><strong>English</strong> | <a href="README.ko.md">한국어</a></p>
 </div>
 
-> **Note (`testing` branch):** Pre-built portable ZIP releases will be published on the **Releases** page. Because third-party download tools have their own licenses, they are not bundled in the app — you can install and update them inside **Settings → Tools** with one click.
+> **Note:** Because third-party download tools have their own licenses, they are not bundled in the app — you can install and update them inside **Settings → Tools** with one click.
 
 ---
 
@@ -36,7 +36,7 @@
 ## Getting Started
 
 ### 1. Download & Launch
-1. Download the latest portable ZIP from the **Releases** page *(or [build from source](docs/BUILDING.md) while testing)*.
+1. Download the latest portable ZIP from the [**Releases**](https://github.com/dewyeyed/flumebox/releases/latest) page *(or [build from source](docs/BUILDING.md))*.
 2. Unzip it to any folder and run **`flumebox.exe`**.
 
 ### 2. Install Download Tools (First Launch Only)
