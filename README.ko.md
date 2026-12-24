@@ -1,135 +1,90 @@
 <div align="center">
   <img src="src-tauri/icons/128x128.png" width="96" height="96" alt="Flumebox icon" />
   <h1>Flumebox</h1>
-  <p><strong>Windows용 경량 데스크톱 미디어 다운로더 & 아카이브 매니저</strong><br />단일 순수 Rust 코어 위에 <code>yt-dlp</code>, <code>gallery-dl</code>, <code>streamlink</code>, 커스텀 Python 익스트랙터, 무손실 <code>ffmpeg</code> 후처리를 통합했습니다.</p>
+  <p><strong>Windows용 빠르고 가벼운 올인원 미디어 다운로더 & 아카이브 매니저</strong><br />영상, 사진 갤러리, 라이브 방송까지 하나의 깔끔한 데스크톱 앱에서 받아보세요.</p>
   <p>
     <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0f1217?style=flat-square&logo=windows" />
-    <img alt="Rust" src="https://img.shields.io/badge/Rust-1.100-dea584?style=flat-square&logo=rust" />
-    <img alt="Tauri v2" src="https://img.shields.io/badge/Tauri-v2-24c8db?style=flat-square&logo=tauri" />
-    <img alt="Preact 11" src="https://img.shields.io/badge/Preact-11-673ab8?style=flat-square&logo=preact" />
+    <img alt="Rust" src="https://img.shields.io/badge/Rust-Pure%20Core-dea584?style=flat-square&logo=rust" />
     <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-4caf50?style=flat-square" />
   </p>
   <p><a href="README.md">English</a> | <strong>한국어</strong></p>
 </div>
 
-> **Testing 브랜치 안내:** 이 브랜치는 **Flumebox**(`v0.7.1`)의 최신 테스트 빌드를 제공합니다. 외부 도구 바이너리(`yt-dlp`, `gallery-dl`, `ffmpeg`/`ffprobe`, `deno`, `streamlink`)는 각 라이선스 정책에 따라 저장소에 **포함되어 있지 않습니다.** 앱 실행 후 **설정 → Tools**에서 직접 다운로드하거나 업데이트해 주세요.
+> **안내 (`testing` 브랜치):** 실행 가능한 포터블 ZIP 파일은 추후 **Releases** 페이지에 올라갈 예정입니다. 외부 다운로드 도구들은 라이선스 문제로 앱에 기본 포함되지 않으며, 처음 실행 후 **설정 → Tools**에서 버튼 한 번으로 바로 받을 수 있습니다.
 
 ---
 
 ## 스크린샷
 
-| 메인 작업 화면 | 설정 및 인앱 도구 관리 |
+| 메인 화면 | 설정 및 원클릭 도구 관리 |
 | :---: | :---: |
-| ![Flumebox 메인 작업 화면](assets/screenshot-main.png) | ![Flumebox 설정 및 도구 관리](assets/screenshot-settings.png) |
+| ![Flumebox 메인 화면](assets/screenshot-main.png) | ![Flumebox 설정 및 도구 관리](assets/screenshot-settings.png) |
 
 ---
 
-## 주요 기능
+## 이런 점이 좋습니다
 
-- **순수 Rust 코어 (`crates/core`)** — GUI(Tauri v2 + Preact 11 + `@preact/signals`), 헤드리스 CLI(`crates/cli`), MCP 서버(`crates/mcp`)가 단일 `CoreService`와 `v: 1` 프로토콜을 공유합니다.
-- **스마트 멀티엔진 라우팅** — 사이트 프로파일(`app_data/sites/<id>/profile.json`), 도메인 휴리스틱, 제네릭 폴백으로 이어지는 3단계 라우팅으로 `yt-dlp`, `gallery-dl`, `streamlink`, `custom_cli`를 자동 선택합니다.
-- **무손실 원본 보존 우선** — 기본값이 원본 그대로 저장(`ffmpeg_preset: none`, `audio_quality: best`)입니다. `mp4_faststart` / `remux_mkv` 옵션도 `-c copy` 리먹싱만 수행하며, fMP4 라이브 녹화는 무손실로 시작 시점을 `00:00:00`에 맞춥니다.
-- **라이브 녹화 & 예약 감시** — `streamlink` 녹화 중 실시간 지표(경과 시간·용량·비트레이트) 확인과 안전한 중지·저장, **라이브 감시**(자정 넘김 활성 시간대 지원) 및 **주기 동기화**(일/주 단위 증분 수집) 전용 화면을 제공합니다.
-- **다운로드 기록 & 중복방지 아카이브 관리** — **기록·아카이브** 탭에서 사이트별 요약, 메인 목록 숨김(소프트 하이드), 안전한 디스크 삭제 옵션(일괄 정리·아카이브 편집 시 실제 파일 절대 미삭제), 예약 감시 보호, 평문(`yt-dlp`) 및 SQLite3(`gallery-dl` `WITHOUT ROWID`) 아카이브 자동 판별과 URL ID 매칭을 지원합니다.
-- **저메모리 시스템 트레이 모드** — 트레이로 닫을 때 WebView2 창을 `destroy()`하여 렌더러 메모리를 해제하고, 백그라운드 예약 감시와 로컬 RPC는 계속 유지합니다. 다시 열면 위치·크기·UI 상태를 그대로 복원합니다.
-- **브라우저 확장 (Chrome / Edge / Firefox · MV3)** — Bearer 인증 기반 로컬 HTTP JSON-RPC(`127.0.0.1:18765`)로 데스크톱 앱과 통신하며, 페이지/계정 감지, `.m3u8`/`.mpd`/`.mp4` 스트림 감지, 선택적 단방향 쿠키 동기화를 제공합니다.
-- **쿠키 보안 & 5개 언어 지원** — Netscape `cookies.txt` 원문과 세션 토큰은 로그·명령줄·API 응답에 절대 노출되지 않습니다(`--http-cookie` 마스킹). 외부 언어팩(`ko`, `en`, `ja`, `zh-CN`, `zh-TW`)으로 실시간 언어 전환 및 사용자 번역을 지원합니다.
-- **커스텀 익스트랙터 (`custom_cli` & `gallery-dl`)** — `app_data/extractors/*.py`(`-X` 자동 로드) 또는 stdio JSON `custom_cli` 익스트랙터(`examples/custom_extractor_sample.py` 참조)로 원하는 사이트를 손쉽게 확장할 수 있습니다.
-
----
-
-## 외부 도구 (앱 내부 다운로드)
-
-외부 라이선스 준수를 위해 저장소에는 외부 미디어 바이너리가 포함되지 않습니다. 앱 실행 후 **설정 → Tools**에서 한 번의 클릭으로 `Tools/` 폴더에 설치·업데이트할 수 있습니다.
-
-| 도구 | 권장 여부 | 비고 |
-| --- | :---: | --- |
-| `yt-dlp` | 권장 | `stable` / `nightly` / `master` 채널 전환 지원 |
-| `gallery-dl` | 권장 | Codeberg `stable` / GitHub `nightly` 채널 전환 지원 |
-| `ffmpeg` & `ffprobe` | 권장 | 미설치 시 원클릭 다운로드, 무손실 리먹싱 및 라이브 정규화 |
-| `deno` | 선택 | `yt-dlp` `--js-runtimes` 자동 주입 |
-| `streamlink` | 선택 | 라이브 녹화용 포터블 아카이브 다운로드 |
+- **링크만 넣으면 알아서 다운로드** — 영상, 사진 갤러리, 재생목록, 라이브 방송까지 URL만 붙여넣으면 사이트에 가장 알맞은 도구(`yt-dlp`, `gallery-dl`, `streamlink`, 커스텀 플러그인)를 자동으로 골라 실행합니다.
+- **화질 손실 없는 원본 저장** — 다시 인코딩하지 않고 원본 화질·음질 그대로 저장하는 것이 기본값입니다. 라이브 녹화 파일도 재생 시간이 깔끔하게 맞도록 자동 정리해 줍니다.
+- **라이브 자동 녹화 & 예약 다운로드** — 즐겨 찾는 방송이 켜지면 자동으로 녹화를 시작하거나, 매일·매주 올라오는 새 게시물만 골라서 수집할 수 있습니다.
+- **중복 방지 & 안전한 기록 정리** — 이미 받은 파일은 건너뛰고 새 항목만 받습니다. 사이트별 다운로드 기록과 중복 목록도 실제 저장된 파일을 실수로 지우지 않고 안전하게 정리할 수 있습니다.
+- **조용하고 가벼운 백그라운드 실행** — 창을 닫아도 시스템 트레이에서 최소한의 메모리만 쓰며 대기해 예약 작업과 브라우저 확장 연결을 계속 유지합니다.
+- **브라우저 확장 프로그램 지원 (Chrome · Edge · Firefox)** — 웹서핑 중 보고 있는 페이지, 계정, 영상 스트림을 클릭 한 번으로 Flumebox에 보낼 수 있습니다.
+- **5개 언어 지원 & 안전한 로그인 쿠키 관리** — 한국어·영어·일본어·중국어(간체/번체)를 앱 안에서 즉시 바꿀 수 있습니다. 로그인 쿠키는 내 PC에만 안전하게 보관되며 로그에 노출되지 않습니다.
+- **지원하지 않는 사이트도 직접 추가 (AI 활용 가능)** — 사이트별 전용 설정(프로파일)을 만들거나, ChatGPT·Claude·Gemini 같은 AI에게 플러그인을 만들어 달라고 부탁해 새 사이트를 손쉽게 추가할 수 있습니다.
+- **빠르고 가벼운 순수 Rust 코어** — 가볍고 빠르게 동작하며, 원한다면 고급 사용자를 위한 CLI·MCP 자동화도 지원합니다.
 
 ---
 
-## 빠른 시작 (소스 빌드)
+## 시작하기 (3단계)
 
-### 사전 요구사항
-- **OS:** Windows 10 / 11 (x64)
-- **Rust:** Stable MSVC 툴체인 (`rustup` + Visual Studio 2022 C++ Build Tools)
-- **Node.js:** v20 이상 (v22 이상 권장) 및 `npm`
+### 1. 다운로드 및 실행
+1. **Releases** 페이지에서 포터블 ZIP 파일을 받아 압축을 풉니다. *(테스트 기간 중 직접 빌드하려면 [소스 빌드 가이드](docs/BUILDING.ko.md)를 참고하세요.)*
+2. 압축을 푼 폴더에서 **`media-crawler-gui.exe`**를 실행합니다.
 
-### 1. 프론트엔드 빌드 (`ui/`)
-```cmd
-cd ui
-npm install
-npm run build
-cd ..
-```
+### 2. 필요한 도구 받기 (최초 1회)
+외부 오픈소스 도구들은 라이선스 준수를 위해 앱 안에서 공식 배포본을 직접 받도록 되어 있습니다.
+1. 우측 상단 **⚙ 설정 → Tools** 탭을 엽니다.
+2. 필요한 도구 옆의 **다운로드** 버튼을 누릅니다.
 
-### 2. Rust 워크스페이스 빌드 (GUI · CLI · MCP)
-```cmd
-"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
-cargo build --release --workspace
-```
-산출물:
-- `target\release\media-crawler-gui.exe` — 데스크톱 GUI
-- `target\release\media-crawler-cli.exe` — 헤드리스 CLI
-- `target\release\media-crawler-mcp.exe` — MCP stdio 서버
+| 도구 | 용도 | 권장 여부 |
+| --- | --- | :---: |
+| `yt-dlp` | 유튜브 등 1,000개 이상 사이트의 영상·재생목록·오디오 | 권장 |
+| `gallery-dl` | 이미지, 사진 모음, SNS 갤러리 | 권장 |
+| `ffmpeg` & `ffprobe` | 영상/음성 합치기 및 라이브 녹화 파일 정리 | 권장 |
+| `streamlink` | 실시간 라이브 방송 녹화 | 선택 |
+| `deno` | 일부 영상 사이트 보조 런타임 | 선택 |
 
-### 3. 브라우저 확장 빌드 (선택)
-```cmd
-cd browser-extension
-npm install
-npm run build
-```
-아래 경로에서 압축 해제된 확장 프로그램을 로드합니다:
-- **Chrome / Edge:** `browser-extension/dist/chromium` (`chrome://extensions` → 개발자 모드 → 압축해제된 확장 프로그램 로드)
-- **Firefox:** `browser-extension/dist/firefox/manifest.json` (`about:debugging#/runtime/this-firefox`)
+### 3. 바로 다운로드하기
+- **단일 링크:** 상단 입력창에 주소를 붙여넣고 **Enter**를 누르세요. (창 아무 곳에나 링크를 드래그 앤 드롭해도 됩니다.)
+- **여러 링크 한꺼번에:** **다중** 모드로 바꾼 뒤 줄바꿈으로 주소를 붙여넣고 **Ctrl+Enter**를 누르세요.
+- **이번 한 번만 옵션 바꾸기:** **개별옵션 ▾**을 눌러 임시 저장 폴더, 화질, 최대 개수, 날짜 범위 등을 지정할 수 있습니다.
+- **예약 감시:** 주소 옆 **⏰ 예약** 버튼(또는 **⏰ 예약 감시** 탭)에서 라이브 자동 녹화나 정기 수집을 등록할 수 있습니다.
+- **기록 & 중복 목록 관리:** **📚 기록·아카이브** 탭에서 사이트별 기록을 찾아 정리하거나, 이미 받은 항목을 다시 받기 위해 중복 기록만 지울 수 있습니다.
 
-Flumebox **설정 → Tools → 연동 정보 복사**에서 페어링 JSON을 복사해 확장 프로그램 설정에 붙여 넣으세요.
+### 선택: 브라우저 확장 연결하기
+1. Chrome/Edge 또는 Firefox에 확장 프로그램을 설치합니다. ([설치 방법 보기](docs/BUILDING.ko.md#3-브라우저-확장-빌드-선택))
+2. Flumebox **⚙ 설정 → Tools**에서 **연동 정보 복사**를 누릅니다.
+3. 브라우저 확장 프로그램 설정(⚙)에 붙여넣으면 연결 완료!
 
 ---
 
-## 사용법 요약
+## 사이트 프로파일 만들기 & AI로 플러그인 제작하기
 
-### 데스크톱 GUI
-1. 최초 실행 시 **설정 → Tools**에서 필요한 엔진(`yt-dlp`, `gallery-dl`, `ffmpeg`, 선택적으로 `deno` / `streamlink`)을 다운로드합니다.
-2. URL을 붙여 넣고 **Enter**를 누르거나 창 어디에나 링크를 드래그 앤 드롭하세요. 여러 URL을 한 번에 받으려면 **다중** 모드로 전환합니다(`Ctrl+Enter`).
-3. **개별옵션 ▾**에서 1회성 저장 폴더, 엔진, 화질, 최대 항목 수, 날짜 필터, 아카이브 무시, `yt-dlp` 고급 옵션을 지정할 수 있습니다.
-4. **예약 감시**에서 반복 라이브 녹화나 주기 동기화를 등록하고, **기록·아카이브**에서 사이트별 기록과 중복방지 항목을 조회·정리할 수 있습니다.
+특정 사이트만 **전용 폴더·로그인 쿠키·느린 대기 시간**을 적용하고 싶거나, 기본 도구가 **지원하지 않는 사이트**를 받고 싶으신가요?
 
-### 헤드리스 CLI
-```powershell
-media-crawler-cli.exe inspect "https://example.com/video" --json
-media-crawler-cli.exe download "https://example.com/video" --quality p1080 --codec av1 --json
-media-crawler-cli.exe jobs list --json
-media-crawler-cli.exe history list --site youtube --json
-media-crawler-cli.exe archives summary --json
-media-crawler-cli.exe engines status --json
-media-crawler-cli.exe schema --json
-```
+- **사이트 설정 커스터마이징:** **⚙ 설정 → 프로파일 → + 새 프로파일**에서 사이트 도메인과 원하는 엔진·쿠키·속도 제한을 지정하면 됩니다.
+- **지원하지 않는 사이트는 AI에게 맡기기:** 코딩을 몰라도 괜찮습니다. ChatGPT, Claude, Gemini에 준비된 예시 프롬프트만 붙여넣으면 Flumebox에 바로 꽂아 쓸 수 있는 플러그인 코드를 만들어 줍니다.
 
-### MCP 서버 (`stdio` JSON-RPC 2.0)
-```powershell
-media-crawler-mcp.exe --app-data .\app_data
-```
-GUI가 실행 중이면 CLI·MCP 요청은 인증된 로컬 RPC 서버를 통해 데스크톱 UI로 실시간 전달되며, 그렇지 않으면 헤드리스 SQLite WAL 모드로 자동 폴백합니다.
+👉 **[사이트 프로파일 & AI 플러그인 만들기 가이드 (복사해서 쓰는 프롬프트 포함)](docs/AI_PLUGIN_GUIDE.ko.md)**
 
 ---
 
-## 프로젝트 구조
+## 개발자용 안내
 
-```text
-crates/core/        순수 Rust 코어 (라우팅, 러너, 큐, 스케줄러, 아카이브, SQLite WAL, 로컬 RPC)
-crates/cli/         헤드리스 CLI (`media-crawler-cli`)
-crates/mcp/         MCP stdio 서버 (`media-crawler-mcp`)
-src-tauri/          Tauri v2 데스크톱 브리지, 시스템 트레이 수명 주기, Win32 대화상자, 앱 아이콘
-ui/                 Preact 11 + @preact/signals + TypeScript (strict) + Vite 8 프론트엔드
-browser-extension/  Chrome / Edge / Firefox용 Manifest V3 확장
-lang/               외부 JSON 언어팩 (`ko.json`, `en.json`, `ja.json`, `zh-CN.json`, `zh-TW.json`)
-examples/           Python `custom_cli` 익스트랙터 & 로컬 RPC 클라이언트 예제
-```
+소스를 직접 빌드하거나, 헤드리스 CLI·MCP 자동화를 사용하고 싶다면 아래 문서를 참고하세요.
+
+👉 **[소스 빌드 · CLI · MCP 개발자 가이드](docs/BUILDING.ko.md)**
 
 ---
 
