@@ -90,6 +90,23 @@ impl CoreService {
         if has_py { Some(dir) } else { None }
     }
 
+    /// Returns the directory containing the `soop_grid.py` Streamlink plugin, if present.
+    fn active_streamlink_plugins_dir(&self) -> Option<PathBuf> {
+        let candidates = [
+            self.app_data_dir
+                .parent()
+                .map(|p| p.join("Tools").join("plugins")),
+            self.app_data_dir.parent().map(|p| p.join("plugins")),
+            Some(self.app_data_dir.join("plugins")),
+        ];
+        for cand in candidates.into_iter().flatten() {
+            if cand.join("soop_grid.py").is_file() {
+                return Some(cand);
+            }
+        }
+        None
+    }
+
     pub fn app_data_dir(&self) -> &Path {
         &self.app_data_dir
     }
@@ -271,6 +288,7 @@ impl CoreService {
             decision.force_generic,
         );
         eff.gallery_dl_extractors_dir = self.active_gallery_dl_extractors_dir();
+        eff.streamlink_plugins_dir = self.active_streamlink_plugins_dir();
 
         let cookie_file = eff
             .cookie_profile_id
@@ -381,6 +399,7 @@ impl CoreService {
                 decision.force_generic,
             );
             eff.gallery_dl_extractors_dir = self.active_gallery_dl_extractors_dir();
+        eff.streamlink_plugins_dir = self.active_streamlink_plugins_dir();
             // Enforce cookie_required guard BEFORE launching any subprocess:
             // only block when no cookie is configured (and Firefox fallback is off).
             let cookie_issue = self.check_cookie_requirement(&eff, decision.site_profile.as_ref());
@@ -400,12 +419,16 @@ impl CoreService {
                     None
                 };
 
-            let single_req = EnqueueDownloadRequest {
+            let mut sanitized_req = EnqueueDownloadRequest {
                 url: Some(url.clone()),
                 urls: Vec::new(),
                 ..req.clone()
             };
-            let request_json = serde_json::to_string(&single_req).ok();
+            if let Some(extra) = sanitized_req.extra_args.as_ref() {
+                sanitized_req.extra_args =
+                    Some(crate::runner::streamlink::redact_streamlink_args(extra));
+            }
+            let request_json = serde_json::to_string(&sanitized_req).ok();
 
             // Reuse existing terminal card for the same URL in-place (no duplicate cards!)
             let reusable = match self.storage.find_latest_terminal_job_by_url(&url)? {
@@ -539,6 +562,7 @@ impl CoreService {
                 decision.force_generic,
             );
             eff.gallery_dl_extractors_dir = self.active_gallery_dl_extractors_dir();
+        eff.streamlink_plugins_dir = self.active_streamlink_plugins_dir();
             let cookie_issue = self.check_cookie_requirement(&eff, decision.site_profile.as_ref());
             if let Some(issue) = &cookie_issue {
                 if issue.blocking {

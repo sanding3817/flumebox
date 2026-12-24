@@ -945,6 +945,29 @@ export function TopBar() {
                   }
                 />
               </label>
+              <label class="pop-field span-2">
+                <span>
+                  {tf(
+                    "top.opt.extra_args",
+                    '추가 CLI 인자 (1회성 · 공백 포함은 "따옴표" · 비밀번호 자동 마스킹)',
+                  )}
+                </span>
+                <input
+                  type="text"
+                  id="opt-extra-args"
+                  class="mono"
+                  placeholder={tf(
+                    "top.opt.extra_args_ph",
+                    "예: --soop-stream-password 방비밀번호",
+                  )}
+                  value={opts.extraArgs}
+                  onInput={(e) =>
+                    patchOneTimeOptions({
+                      extraArgs: e.currentTarget.value,
+                    })
+                  }
+                />
+              </label>
               <label class="pop-check span-2">
                 <input
                   type="checkbox"

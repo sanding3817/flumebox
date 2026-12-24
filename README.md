@@ -5,7 +5,7 @@
   <p>
     <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0f1217?style=flat-square&logo=windows" />
     <img alt="Rust" src="https://img.shields.io/badge/Rust-Pure%20Core-dea584?style=flat-square&logo=rust" />
-    <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-4caf50?style=flat-square" />
+    <img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-4caf50?style=flat-square" />
   </p>
   <p><strong>English</strong> | <a href="README.ko.md">한국어</a></p>
 </div>
@@ -92,6 +92,7 @@ Looking to build Flumebox from source, use the headless CLI, or try the MCP serv
 
 ---
 
-## License
+## Third-Party Credits & License
 
-Released under the [MIT License](LICENSE).
+- **SOOP Native Grid recording:** When you install or update `streamlink` in **Settings → Tools**, Flumebox automatically fetches the latest [`dltkddnr04/soop-grid-streamlink`](https://github.com/dltkddnr04/soop-grid-streamlink) (`soop_grid.py`, **AGPL-3.0**) plugin into `Tools/plugins/` and applies it automatically for SOOP URLs.
+- Flumebox is released under the [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE).

@@ -571,6 +571,7 @@ pub struct EffectiveJobConfig {
     pub custom_cli_command: String,
     pub custom_cli_args: Vec<String>,
     pub streamlink_extra_args: Vec<String>,
+    pub streamlink_plugins_dir: Option<PathBuf>,
     pub cookie_profile_id: Option<String>,
     pub cookie_required: bool,
     pub firefox_cookie_fallback: bool,
@@ -1000,8 +1001,8 @@ pub fn merge_config(
     }
     if let Some(extra) = &overrides.extra_args {
         if !extra.is_empty() {
-            yt_dlp_extra_args = extra.clone();
-            streamlink_extra_args = extra.clone();
+            yt_dlp_extra_args.extend(extra.iter().cloned());
+            streamlink_extra_args.extend(extra.iter().cloned());
         }
     }
     if let Some(cid) = overrides.cookie_profile_id.as_deref() {
@@ -1094,6 +1095,7 @@ pub fn merge_config(
         custom_cli_command,
         custom_cli_args,
         streamlink_extra_args,
+        streamlink_plugins_dir: None,
         cookie_profile_id,
         cookie_required,
         firefox_cookie_fallback: global.firefox_cookie_fallback,
@@ -1724,23 +1726,23 @@ pub fn default_sample_profiles() -> Vec<SiteProfile> {
         description_i18n: localized_map([
             (
                 "ko",
-                "로그인 방송이나 비밀번호 방 녹화 시 아래 '추가 CLI 인자' 칸에 입력하세요.\n• 계정 로그인: --soop-username 아이디 --soop-password 비밀번호\n• 비밀번호 방: --soop-stream-password 방비밀번호\n(비밀번호·토큰 값은 로그 콘솔과 DB 기록에서 자동으로 [REDACTED] 마스킹됩니다.)",
+                "설정 → Tools에서 streamlink를 설치/업데이트하면 고화질(1080p/원본)용 soop-grid-streamlink (AGPL-3.0) 플러그인이 Tools\\plugins\\soop_grid.py에 함께 다운로드되어 자동 적용됩니다.\n로그인 방송이나 비밀번호 방 녹화 시 아래 '추가 CLI 인자' 칸에 입력하세요.\n• 계정 로그인: --soop-username 아이디 --soop-password 비밀번호\n• 비밀번호 방: --soop-stream-password 방비밀번호\n(--soop-* 인자는 자동으로 --soop-grid-*로 변환되며, 비밀번호·토큰 값은 로그와 DB 기록에서 [REDACTED] 마스킹됩니다.)",
             ),
             (
                 "en",
-                "For login-only streams or password-protected rooms on SOOP, enter these flags in 'Extra CLI Args' below:\n• Account login: --soop-username YOUR_ID --soop-password YOUR_PW\n• Room password: --soop-stream-password ROOM_PW\n(Passwords and tokens are automatically masked as [REDACTED] in logs and history.)",
+                "Installing/updating streamlink in Settings → Tools automatically downloads the companion soop-grid-streamlink plugin (AGPL-3.0) into Tools\\plugins\\soop_grid.py for high-quality Native Grid (1080p/original) recording.\nFor login-only streams or password-protected rooms, enter these flags in 'Extra CLI Args' below:\n• Account login: --soop-username YOUR_ID --soop-password YOUR_PW\n• Room password: --soop-stream-password ROOM_PW\n(--soop-* flags are auto-mapped to --soop-grid-*, and passwords/tokens are masked as [REDACTED] in logs and history.)",
             ),
             (
                 "ja",
-                "SOOP のログイン限定配信やパスワード付き配信を録画する場合は、下の「追加 CLI 引数」に入力してください。\n• アカウントログイン: --soop-username ID --soop-password PW\n• 配信パスワード: --soop-stream-password 部屋のパスワード\n（パスワードやトークンはログコンソールと履歴 DB で自動的に [REDACTED] マスクされます。）",
+                "設定 → Tools で streamlink をインストール/更新すると、高画質 (1080p/オリジナル) 用の soop-grid-streamlink プラグイン (AGPL-3.0) が Tools\\plugins\\soop_grid.py に自動取得・適用されます。\nログイン限定配信やパスワード付き配信の場合は、下の「追加 CLI 引数」に入力してください。\n• アカウントログイン: --soop-username ID --soop-password PW\n• 配信パスワード: --soop-stream-password 部屋のパスワード\n（--soop-* は自動で --soop-grid-* に変換され、パスワードやトークンは [REDACTED] マスクされます。）",
             ),
             (
                 "zh-CN",
-                "录制 SOOP 需要登录或设密码的直播间时，请在下方「额外 CLI 参数」中填写：\n• 账号登录: --soop-username 账号 --soop-password 密码\n• 房间密码: --soop-stream-password 房间密码\n（密码和令牌会在日志与数据库记录中自动脱敏为 [REDACTED]。）",
+                "在 设置 → Tools 中安装/更新 streamlink 时，会自动将支持 Native Grid 高清 (1080p/原画) 的 soop-grid-streamlink 插件 (AGPL-3.0) 下载到 Tools\\plugins\\soop_grid.py 并自动启用。\n录制需要登录或设密码的直播间时，请在下方「额外 CLI 参数」中填写：\n• 账号登录: --soop-username 账号 --soop-password 密码\n• 房间密码: --soop-stream-password 房间密码\n（--soop-* 会自动映射为 --soop-grid-*，密码和令牌会在日志与数据库中自动脱敏为 [REDACTED]。）",
             ),
             (
                 "zh-TW",
-                "錄製 SOOP 需要登入或設有密碼的直播間時，請在下方「額外 CLI 參數」中填寫：\n• 帳號登入: --soop-username 帳號 --soop-password 密碼\n• 房間密碼: --soop-stream-password 房間密碼\n（密碼與權杖會在日誌與資料庫紀錄中自動遮罩為 [REDACTED]。）",
+                "在 設定 → Tools 中安裝/更新 streamlink 時，會自動將支援 Native Grid 高畫質 (1080p/原畫) 的 soop-grid-streamlink 外掛 (AGPL-3.0) 下載至 Tools\\plugins\\soop_grid.py 並自動啟用。\n錄製需要登入或設有密碼的直播間時，請在下方「額外 CLI 參數」中填寫：\n• 帳號登入: --soop-username 帳號 --soop-password 密碼\n• 房間密碼: --soop-stream-password 房間密碼\n（--soop-* 會自動對應為 --soop-grid-*，密碼與權杖會在日誌與資料庫中自動遮罩為 [REDACTED]。）",
             ),
         ]),
         enabled: true,

@@ -19,6 +19,7 @@ import {
   closeDialogOpen,
   closeLogsModal,
   closeScheduleModal,
+  closeStreamPasswordModal,
   coreStatus,
   dragOverlayVisible,
   effect,
@@ -44,6 +45,7 @@ import {
   setLastClipboard,
   setSettingsModalOpen,
   settingsModalOpen,
+  streamPasswordModal,
   toggleCompactView,
   topUrlSingle,
   totalSpeedBps,
@@ -59,6 +61,7 @@ import { LogModal } from "./components/LogModal";
 import { ScheduleModal } from "./components/ScheduleModal";
 import { ScheduleTab } from "./components/ScheduleTab";
 import { SettingsModal } from "./components/SettingsModal";
+import { StreamPasswordModal } from "./components/StreamPasswordModal";
 import { ToastContainer } from "./components/ToastContainer";
 import { TopBar } from "./components/TopBar";
 
@@ -302,7 +305,7 @@ export function App() {
     return effect(() => {
       const ver = appPaths.value?.app_version;
       if (ver) {
-        document.title = `Flumebox v${ver}`;
+        document.title = `Common Media Downloader v${ver}`;
       }
     });
   }, []);
@@ -350,7 +353,9 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key !== "Escape") return;
       closeAllPopovers();
-      if (rpcPortModalOpen.peek()) {
+      if (streamPasswordModal.peek().open) {
+        closeStreamPasswordModal();
+      } else if (rpcPortModalOpen.peek()) {
         rpcPortModalOpen.value = false;
       } else if (closeDialogOpen.peek()) {
         closeDialogOpen.value = false;
@@ -521,6 +526,7 @@ export function App() {
 
       <LogModal />
       <ScheduleModal />
+      <StreamPasswordModal />
       <SettingsModal />
       <CloseDialog />
       <HelpTooltip />

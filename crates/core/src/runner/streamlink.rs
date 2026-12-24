@@ -265,6 +265,104 @@ pub fn format_live_card_title(url_str: &str, meta: Option<&StreamlinkMetadata>) 
     }
 }
 
+/// Returns true when the URL targets SOOP (formerly AfreecaTV).
+pub fn is_soop_url(url_str: &str) -> bool {
+    let Ok(parsed) = url::Url::parse(url_str.trim()) else {
+        return false;
+    };
+    let host = parsed.host_str().unwrap_or("").to_ascii_lowercase();
+    host == "sooplive.com"
+        || host.ends_with(".sooplive.com")
+        || host == "sooplive.co.kr"
+        || host.ends_with(".sooplive.co.kr")
+        || host == "afreecatv.com"
+        || host.ends_with(".afreecatv.com")
+}
+
+fn map_soop_flag_to_grid(arg: &str) -> String {
+    match arg {
+        "--soop-username" => "--soop-grid-username".to_string(),
+        "--soop-password" => "--soop-grid-password".to_string(),
+        "--soop-stream-password" => "--soop-grid-stream-password".to_string(),
+        other => {
+            if let Some(rest) = other.strip_prefix("--soop-username=") {
+                format!("--soop-grid-username={rest}")
+            } else if let Some(rest) = other.strip_prefix("--soop-password=") {
+                format!("--soop-grid-password={rest}")
+            } else if let Some(rest) = other.strip_prefix("--soop-stream-password=") {
+                format!("--soop-grid-stream-password={rest}")
+            } else {
+                other.to_string()
+            }
+        }
+    }
+}
+
+/// Auto-wires the bundled `soop_grid.py` Streamlink plugin for SOOP URLs and maps
+/// `--soop-*` auth flags to `--soop-grid-*`. For password-only rooms without an
+/// account login, delegates to built-in HLS (`--soop-grid-transport hls`).
+fn build_effective_streamlink_extra_args(url: &str, cfg: &EffectiveJobConfig) -> Vec<String> {
+    let has_user_plugin_dir = cfg
+        .streamlink_extra_args
+        .iter()
+        .any(|a| a == "--plugin-dir" || a.starts_with("--plugin-dir="));
+    let use_soop_grid = is_soop_url(url)
+        && !has_user_plugin_dir
+        && cfg
+            .streamlink_plugins_dir
+            .as_deref()
+            .map(|d| d.join("soop_grid.py").is_file())
+            .unwrap_or(false);
+
+    if !use_soop_grid {
+        return cfg
+            .streamlink_extra_args
+            .iter()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+    }
+
+    let plugins_dir = cfg
+        .streamlink_plugins_dir
+        .as_ref()
+        .expect("checked above");
+    let mut out = vec![
+        "--plugin-dir".to_string(),
+        plugins_dir.to_string_lossy().to_string(),
+    ];
+    let mut has_username = false;
+    let mut has_stream_pw = false;
+    let mut has_transport = false;
+
+    for raw in &cfg.streamlink_extra_args {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let mapped = map_soop_flag_to_grid(trimmed);
+        if mapped == "--soop-grid-username" || mapped.starts_with("--soop-grid-username=") {
+            has_username = true;
+        }
+        if mapped == "--soop-grid-stream-password"
+            || mapped.starts_with("--soop-grid-stream-password=")
+        {
+            has_stream_pw = true;
+        }
+        if mapped == "--soop-grid-transport" || mapped.starts_with("--soop-grid-transport=") {
+            has_transport = true;
+        }
+        out.push(mapped);
+    }
+
+    // `soop_grid.py` requires `--soop-grid-transport hls` for password-only rooms without login.
+    if has_stream_pw && !has_username && !has_transport {
+        out.push("--soop-grid-transport".to_string());
+        out.push("hls".to_string());
+    }
+    out
+}
+
 /// Builds the full `streamlink` argument vector for recording into `ts_output_path`.
 ///
 /// NOTE: The returned vector contains real `--http-cookie KEY=VALUE` pairs for execution.
@@ -308,12 +406,7 @@ pub fn build_streamlink_args(
         }
     }
 
-    for extra in &cfg.streamlink_extra_args {
-        let trimmed = extra.trim();
-        if !trimmed.is_empty() {
-            args.push(trimmed.to_string());
-        }
-    }
+    args.extend(build_effective_streamlink_extra_args(url, cfg));
 
     args.push(url.to_string());
     args.push(select_stream_quality(cfg));
@@ -344,12 +437,7 @@ pub fn build_inspect_args(
             }
         }
     }
-    for extra in &cfg.streamlink_extra_args {
-        let trimmed = extra.trim();
-        if !trimmed.is_empty() {
-            args.push(trimmed.to_string());
-        }
-    }
+    args.extend(build_effective_streamlink_extra_args(url, cfg));
     args.push(url.to_string());
     Ok(args)
 }
@@ -886,5 +974,130 @@ mod tests {
         assert!(joined.contains("Authorization=[REDACTED]"));
         assert!(joined.contains("--twitch-access-token-param=sig=[REDACTED]"));
         assert!(joined.contains("--twitch-low-latency"));
+    }
+
+    #[test]
+    fn merge_config_appends_one_time_room_password_without_wiping_profile_login() {
+        use crate::profile::{
+            merge_config, GlobalDefaults, JobOverrides, SiteProfile, SiteRouting,
+            StreamlinkOptions,
+        };
+        use crate::protocol::EngineKind;
+
+        let mut profile = SiteProfile {
+            schema_version: 1,
+            id: "soop".to_string(),
+            name: "SOOP".to_string(),
+            description: None,
+            description_i18n: Default::default(),
+            enabled: true,
+            match_patterns: vec![r"^https?://play\.sooplive\.co\.kr/.*".to_string()],
+            routing: SiteRouting {
+                default_engine: EngineKind::Streamlink,
+                overrides: Vec::new(),
+            },
+            engine_options: Default::default(),
+            network: Default::default(),
+            output: Default::default(),
+            post_process: Default::default(),
+        };
+        profile.engine_options.streamlink = StreamlinkOptions {
+            extra_args: vec![
+                "--soop-username".to_string(),
+                "my_id".to_string(),
+                "--soop-password".to_string(),
+                "account_pw".to_string(),
+            ],
+        };
+        let overrides = JobOverrides {
+            extra_args: Some(vec![
+                "--soop-stream-password".to_string(),
+                "room_secret".to_string(),
+            ]),
+            ..JobOverrides::default()
+        };
+        let eff = merge_config(&GlobalDefaults::default(), Some(&profile), &overrides, false);
+        assert!(eff.streamlink_extra_args.contains(&"--soop-username".to_string()));
+        assert!(eff.streamlink_extra_args.contains(&"my_id".to_string()));
+        assert!(eff.streamlink_extra_args.contains(&"--soop-password".to_string()));
+        assert!(eff.streamlink_extra_args.contains(&"--soop-stream-password".to_string()));
+        assert!(eff.streamlink_extra_args.contains(&"room_secret".to_string()));
+
+        let safe = redact_streamlink_args(&eff.streamlink_extra_args).join(" ");
+        assert!(!safe.contains("account_pw"));
+        assert!(!safe.contains("room_secret"));
+    }
+
+    #[test]
+    fn auto_loads_soop_grid_plugin_and_maps_soop_flags() {
+        use super::{build_streamlink_args, redact_streamlink_args};
+        use crate::profile::{merge_config, GlobalDefaults, JobOverrides};
+        use std::fs;
+        use std::path::Path;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let pdir = tmp.path().join("plugins");
+        fs::create_dir_all(&pdir).unwrap();
+        fs::write(pdir.join("soop_grid.py"), "# dummy").unwrap();
+
+        let overrides = JobOverrides {
+            extra_args: Some(vec![
+                "--soop-username".to_string(),
+                "my_id".to_string(),
+                "--soop-password".to_string(),
+                "secret_pw".to_string(),
+            ]),
+            ..JobOverrides::default()
+        };
+        let mut cfg = merge_config(&GlobalDefaults::default(), None, &overrides, false);
+        cfg.streamlink_plugins_dir = Some(pdir.clone());
+
+        let args = build_streamlink_args(
+            "https://play.sooplive.com/example/12345",
+            &cfg,
+            Path::new("out.ts"),
+            None,
+        )
+        .unwrap();
+        assert!(args.contains(&"--plugin-dir".to_string()));
+        assert!(args.contains(&"--soop-grid-username".to_string()));
+        assert!(args.contains(&"--soop-grid-password".to_string()));
+        assert!(!args.contains(&"--soop-username".to_string()));
+        assert!(!args.contains(&"--soop-password".to_string()));
+        let safe = redact_streamlink_args(&args).join(" ");
+        assert!(!safe.contains("secret_pw"));
+        assert!(safe.contains("--soop-grid-password [REDACTED]"));
+
+        // Password-only room without account login delegates to built-in HLS transport
+        let pw_only = JobOverrides {
+            extra_args: Some(vec![
+                "--soop-stream-password".to_string(),
+                "room_only_pw".to_string(),
+            ]),
+            ..JobOverrides::default()
+        };
+        let mut pw_cfg = merge_config(&GlobalDefaults::default(), None, &pw_only, false);
+        pw_cfg.streamlink_plugins_dir = Some(pdir.clone());
+        let pw_args = build_streamlink_args(
+            "https://play.sooplive.co.kr/example/12345",
+            &pw_cfg,
+            Path::new("out.ts"),
+            None,
+        )
+        .unwrap();
+        assert!(pw_args.contains(&"--soop-grid-stream-password".to_string()));
+        assert!(pw_args.contains(&"--soop-grid-transport".to_string()));
+        assert!(pw_args.contains(&"hls".to_string()));
+        assert!(!redact_streamlink_args(&pw_args).join(" ").contains("room_only_pw"));
+
+        // Non-SOOP URLs never receive soop_grid --plugin-dir
+        let twitch_args = build_streamlink_args(
+            "https://www.twitch.tv/example",
+            &cfg,
+            Path::new("out.ts"),
+            None,
+        )
+        .unwrap();
+        assert!(!twitch_args.contains(&"--plugin-dir".to_string()));
     }
 }

@@ -5,7 +5,7 @@
   <p>
     <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-0f1217?style=flat-square&logo=windows" />
     <img alt="Rust" src="https://img.shields.io/badge/Rust-Pure%20Core-dea584?style=flat-square&logo=rust" />
-    <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-4caf50?style=flat-square" />
+    <img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-4caf50?style=flat-square" />
   </p>
   <p><a href="README.md">English</a> | <strong>한국어</strong></p>
 </div>
@@ -92,6 +92,7 @@
 
 ---
 
-## 라이선스
+## 오픈소스 고지 및 라이선스
 
-[MIT License](LICENSE)로 배포됩니다.
+- **SOOP Native Grid 고화질 녹화:** **설정 → Tools**에서 `streamlink`를 설치·업데이트할 때 [`dltkddnr04/soop-grid-streamlink`](https://github.com/dltkddnr04/soop-grid-streamlink) (`soop_grid.py`, **AGPL-3.0**) 최신 플러그인을 `Tools/plugins/`에 자동으로 함께 내려받아 SOOP 방송에 적용합니다.
+- Flumebox는 [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE)로 배포됩니다.

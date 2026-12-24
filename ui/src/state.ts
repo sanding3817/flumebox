@@ -37,6 +37,7 @@ import {
   parseEngineKind,
   parseFfmpegPreset,
   parsePreferredCodec,
+  parseShellArgs,
   resolveImpersonate,
 } from "./utils";
 
@@ -96,6 +97,7 @@ export interface OneTimeOptionsState {
   preset: string;
   suffix: string;
   extractorArgs: string;
+  extraArgs: string;
   ignoreArchive: boolean;
   unsupportedSite: boolean;
   customReferer: string;
@@ -119,6 +121,7 @@ export function defaultOneTimeOptions(): OneTimeOptionsState {
     preset: "",
     suffix: "",
     extractorArgs: "",
+    extraArgs: "",
     ignoreArchive: false,
     unsupportedSite: false,
     customReferer: "",
@@ -390,6 +393,62 @@ export const settingsDirty: ReadonlySignal<boolean> = computed(() => {
   return globalSettingsFormDirty.value || profileFormDirty.value;
 });
 
+export interface StreamPasswordModalState {
+  open: boolean;
+  url: string;
+  flag: string;
+  siteLabel: string;
+  reason: string;
+}
+
+export const streamPasswordModal = signal<StreamPasswordModalState>({
+  open: false,
+  url: "",
+  flag: "--soop-stream-password",
+  siteLabel: "",
+  reason: "",
+});
+
+export function closeStreamPasswordModal(): void {
+  streamPasswordModal.value = {
+    open: false,
+    url: "",
+    flag: "--soop-stream-password",
+    siteLabel: "",
+    reason: "",
+  };
+}
+
+function detectStreamPasswordFlag(
+  url: string,
+  siteProfileId: string | null | undefined,
+  errMsg: string,
+): string | null {
+  const lowerErr = errMsg.toLowerCase();
+  const explicitMatch = errMsg.match(/(--[a-z0-9-]+-(?:stream-)?password)/i);
+  if (explicitMatch) {
+    return explicitMatch[1].toLowerCase();
+  }
+  const hasPasswordHint =
+    lowerErr.includes("password") ||
+    lowerErr.includes("passcode") ||
+    lowerErr.includes("비밀번호");
+  if (!hasPasswordHint) return null;
+  const lowerUrl = url.toLowerCase();
+  const lowerSite = (siteProfileId || "").toLowerCase();
+  if (
+    lowerSite === "soop" ||
+    lowerUrl.includes("sooplive.") ||
+    lowerUrl.includes("afreecatv.")
+  ) {
+    return "--soop-stream-password";
+  }
+  if (lowerSite && /^[a-z0-9_-]+$/.test(lowerSite)) {
+    return `--${lowerSite.replace(/_/g, "-")}-stream-password`;
+  }
+  return "--stream-password";
+}
+
 export const activeOneTimeOptionCount: ReadonlySignal<number> = computed(() => {
   const o = oneTimeOptions.value;
   const allowYtDlpAdv = !o.engine || o.engine === "yt-dlp";
@@ -403,6 +462,7 @@ export const activeOneTimeOptionCount: ReadonlySignal<number> = computed(() => {
     Boolean(o.preset),
     Boolean(o.suffix.trim()),
     Boolean(o.extractorArgs.trim()),
+    Boolean(o.extraArgs.trim()),
     o.ignoreArchive,
     allowYtDlpAdv && o.unsupportedSite,
     allowYtDlpAdv && o.liveFromStart,
@@ -643,7 +703,11 @@ export function applyCoreEvent(evt: CoreEvent): CoreEventApplyResult {
       });
       return "completed";
     }
-    case "failed":
+    case "failed": {
+      const pwFlag =
+        prev.engine === "streamlink"
+          ? detectStreamPasswordFlag(prev.url, prev.site_profile_id, evt.message || "")
+          : null;
       batch(() => {
         sig.value = {
           ...prev,
@@ -654,8 +718,18 @@ export function applyCoreEvent(evt: CoreEvent): CoreEventApplyResult {
         };
         jobsListRevision.value++;
         speedRevision.value++;
+        if (pwFlag && !streamPasswordModal.peek().open) {
+          streamPasswordModal.value = {
+            open: true,
+            url: prev.url,
+            flag: pwFlag,
+            siteLabel: prev.site_profile_id || "streamlink",
+            reason: evt.message || "",
+          };
+        }
       });
       return "updated";
+    }
     case "cancelled":
       batch(() => {
         sig.value = {
@@ -943,6 +1017,10 @@ export function buildOneTimePayload(): Partial<EnqueueDownloadRequest> {
     ffmpeg_preset: parseFfmpegPreset(o.preset),
     filename_suffix: o.suffix || null,
     extractor_args: o.extractorArgs.trim() || null,
+    extra_args: (() => {
+      const parsed = parseShellArgs(o.extraArgs);
+      return parsed.length > 0 ? parsed : null;
+    })(),
     force_generic: false,
     unsupported_site_mode: unsupportedSite,
     custom_referer: unsupportedSite ? o.customReferer.trim() || null : null,

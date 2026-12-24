@@ -975,6 +975,57 @@ pub async fn update_deno(yt_dlp_path: &str, tools_dir: &Path) -> CoreResult<Engi
     })
 }
 
+const SOOP_GRID_RELEASE_APIS: &[&str] = &[
+    "https://api.github.com/repos/dltkddnr04/soop-grid-streamlink/releases/latest",
+];
+
+pub fn select_soop_grid_asset(json: &serde_json::Value) -> Option<(Option<String>, String)> {
+    let tag = json
+        .get("tag_name")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let url = json
+        .get("assets")
+        .and_then(|v| v.as_array())?
+        .iter()
+        .find_map(|asset| {
+            let name = asset.get("name").and_then(|v| v.as_str())?;
+            if name.eq_ignore_ascii_case("soop_grid.py") {
+                asset
+                    .get("browser_download_url")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string)
+            } else {
+                None
+            }
+        })?;
+    Some((tag, url))
+}
+
+async fn install_soop_grid_plugin(
+    client: &reqwest::Client,
+    tools_dir: &Path,
+) -> CoreResult<Option<String>> {
+    let json = fetch_json_with_fallback(client, SOOP_GRID_RELEASE_APIS).await?;
+    let Some((tag, url)) = select_soop_grid_asset(&json) else {
+        return Err(CoreError::Network(
+            "no soop_grid.py asset found in soop-grid-streamlink latest release".to_string(),
+        ));
+    };
+    let plugins_dir = tools_dir.join("plugins");
+    fs::create_dir_all(&plugins_dir)?;
+    let tmp_path = plugins_dir.join("soop_grid.py.download");
+    let final_path = plugins_dir.join("soop_grid.py");
+    download_to_file(client, &url, &tmp_path).await?;
+    if final_path.exists() {
+        let _ = fs::remove_file(&final_path);
+    }
+    fs::rename(&tmp_path, &final_path)?;
+    Ok(tag)
+}
+
 pub async fn update_streamlink(
     streamlink_path: &str,
     tools_dir: &Path,
@@ -1030,6 +1081,12 @@ pub async fn update_streamlink(
     let final_exe_str = final_exe.to_string_lossy().to_string();
     let next = probe_version(&final_exe_str, "--version").await.version;
 
+    // Best-effort companion install of `soop_grid.py` (AGPL-3.0) from upstream latest release.
+    let plugin_note = match install_soop_grid_plugin(&client, tools_dir).await {
+        Ok(ptag) => format!(" (+ soop_grid.py {})", ptag.as_deref().unwrap_or("latest")),
+        Err(e) => format!(" (soop_grid.py 다운로드 생략: {e})"),
+    };
+
     Ok((
         EngineUpdateResult {
             name: "streamlink".to_string(),
@@ -1039,7 +1096,7 @@ pub async fn update_streamlink(
             channel: None,
             download_url: Some(url),
             message: format!(
-                "streamlink 포터블 다운로드/업데이트 완료: {}",
+                "streamlink 포터블 다운로드/업데이트 완료: {}{plugin_note}",
                 next.as_deref().unwrap_or("installed")
             ),
         },
@@ -1205,6 +1262,26 @@ mod tests {
         let (tag, url) = select_deno_asset(&payload).unwrap();
         assert_eq!(tag.as_deref(), Some("2.2.0"));
         assert!(url.ends_with("/deno-x86_64-pc-windows-msvc.zip"));
+    }
+
+    #[test]
+    fn selects_soop_grid_py_asset() {
+        let payload = json!({
+            "tag_name": "v0.1.0",
+            "assets": [
+                {
+                    "name": "SHA256SUMS",
+                    "browser_download_url": "https://github.com/dltkddnr04/soop-grid-streamlink/releases/download/v0.1.0/SHA256SUMS"
+                },
+                {
+                    "name": "soop_grid.py",
+                    "browser_download_url": "https://github.com/dltkddnr04/soop-grid-streamlink/releases/download/v0.1.0/soop_grid.py"
+                }
+            ]
+        });
+        let (tag, url) = select_soop_grid_asset(&payload).unwrap();
+        assert_eq!(tag.as_deref(), Some("v0.1.0"));
+        assert!(url.ends_with("/soop_grid.py"));
     }
 
     #[test]
