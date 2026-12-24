@@ -8,13 +8,20 @@ Flumebox already handles most popular video and image sites automatically. This 
 
 ---
 
-## Part 1: Creating a Site Profile (No Coding)
+## Part 1: Creating a Site Profile (Recommended · No Coding)
 
 Use a Site Profile when you want special rules for a specific website — for example:
 - Always save files from a site into its own subfolder
 - Attach a dedicated login `cookies.txt` file
 - Add a polite delay between downloads to avoid rate limits (`HTTP 429`)
-- Force a specific engine (`yt-dlp`, `gallery-dl`, `streamlink`, or `custom_cli`)
+- Force a specific engine (`yt-dlp`, `gallery-dl`, or `streamlink`)
+
+### Check Official Supported Sites First (Strongly Recommended)
+Before writing any custom script, **check whether your site is already supported by one of the 3 built-in engines** and create a profile using that engine. Built-in engines are actively maintained and far more reliable:
+
+- **Videos / Audio (`yt-dlp`):** https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md
+- **Images / Galleries (`gallery-dl`):** https://codeberg.org/mikf/gallery-dl/src/branch/master/docs/supportedsites.md
+- **Live Streams (`streamlink`):** https://streamlink.github.io/plugins.html
 
 ### How to Create One
 1. Open **⚙ Settings → Profiles** in Flumebox.
@@ -30,9 +37,11 @@ Use a Site Profile when you want special rules for a specific website — for ex
 
 ---
 
-## Part 2: Adding an Unsupported Site with AI
+## Part 2: Adding an Unsupported Site with AI *(Experimental · Not Tested)*
 
-If neither `yt-dlp` nor `gallery-dl` supports a site, Flumebox lets you plug in a tiny Python script (`custom_cli`).
+> **Experimental · Not Tested:** Python custom extractors (`custom_cli`) and the generic site adapter have **not yet been real-world tested**. Whenever your target site appears in the `yt-dlp`, `gallery-dl`, or `streamlink` supported-sites lists above, **using a built-in engine profile is strongly recommended**.
+
+If none of the built-in engines support a site, Flumebox lets you try plugging in a tiny Python script (`custom_cli`).
 
 **How it works (in plain English):**
 - Your script **does NOT need to download files, show progress bars, or manage folders.**

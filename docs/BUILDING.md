@@ -74,7 +74,9 @@ media-crawler-cli.exe schema --json
 
 ---
 
-## MCP Server (`stdio` JSON-RPC 2.0)
+## MCP Server (`stdio` JSON-RPC 2.0) *(Experimental · Not Tested)*
+
+> **Experimental · Not Tested:** The MCP server is currently experimental and has not been extensively tested in real-world clients yet.
 
 ```powershell
 media-crawler-mcp.exe --app-data .\app_data

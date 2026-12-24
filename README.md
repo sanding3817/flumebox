@@ -31,8 +31,8 @@
 - **Quiet background mode** — Closing the window sends Flumebox to the system tray using minimal memory, while your schedules and browser extension keep working.
 - **Browser extension (Chrome · Edge · Firefox)** — Send the page, account, or video stream you are viewing straight to Flumebox in one click.
 - **5 built-in languages & private cookies** — Switch instantly between English, Korean, Japanese, Simplified Chinese, and Traditional Chinese. Login cookies stay local on your PC and are never printed in logs.
-- **Add any site yourself (even with AI)** — Need custom rules for a site, or want to support a site not covered by built-in tools? Create a site profile in Settings, or ask an AI like ChatGPT/Claude/Gemini to generate a plugin for you.
-- **Fast & lightweight Rust core** — Built on a pure Rust core for snappy performance and low memory usage, with optional CLI and MCP automation for power users.
+- **Add any site yourself (even with AI)** — Create a site profile in Settings for any site supported by `yt-dlp`, `gallery-dl`, or `streamlink` (recommended), or try a custom Python / generic extractor *(Experimental · Not Tested)* for unsupported sites.
+- **Fast & lightweight Rust core** — Built on a pure Rust core for snappy performance and low memory usage, with optional CLI and MCP *(Experimental · Not Tested)* automation for power users.
 
 ---
 
@@ -73,8 +73,8 @@ External tools are downloaded directly from their official sources so licenses s
 
 Want to customize how a specific site behaves (separate save folder, login cookies, slower request speed to avoid rate limits), or download from a **website that isn't supported yet**?
 
-- **Customizing a site:** Open **⚙ Settings → Profiles → + New Profile**, enter the site's domain, and pick its engine, cookie, and delay settings.
-- **Unsupported site? Let AI write a plugin:** You don't need to be a programmer. Copy our ready-made prompt into ChatGPT, Claude, or Gemini to generate a small Python plugin that plugs straight into Flumebox.
+- **Customizing a site (Recommended):** Check whether your site is already supported by [`yt-dlp`](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md), [`gallery-dl`](https://codeberg.org/mikf/gallery-dl/src/branch/master/docs/supportedsites.md), or [`streamlink`](https://streamlink.github.io/plugins.html), then open **⚙ Settings → Profiles → + New Profile** to set its domain, engine, cookies, and delay.
+- **Unsupported site? AI / Python / generic adapter *(Experimental · Not Tested)*:** If none of the built-in engines support your site, you can copy our ready-made prompt into ChatGPT, Claude, or Gemini to try generating a Python plugin.
 
 👉 **[Read the Site Profile & AI Plugin Guide (with Copy-Paste Prompt)](docs/AI_PLUGIN_GUIDE.md)**
 
@@ -82,7 +82,7 @@ Want to customize how a specific site behaves (separate save folder, login cooki
 
 ## For Developers
 
-Looking to build Flumebox from source, use the headless CLI, or connect via MCP?
+Looking to build Flumebox from source, use the headless CLI, or try the MCP server *(Experimental · Not Tested)*?
 
 👉 **[Building from Source, CLI & MCP Guide](docs/BUILDING.md)**
 

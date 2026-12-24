@@ -8,13 +8,20 @@ Flumebox는 대부분의 인기 영상·이미지 사이트를 별도 설정 없
 
 ---
 
-## 1. 사이트 프로파일 만들기 (코딩 불필요)
+## 1. 사이트 프로파일 만들기 (권장 · 코딩 불필요)
 
 특정 사이트에 나만의 규칙을 적용하고 싶을 때 사이트 프로파일을 사용합니다.
 - 이 사이트에서 받은 파일만 별도 하위 폴더에 정리하고 싶을 때
 - 로그인 전용 사이트라 해당 사이트용 `cookies.txt`를 따로 연결하고 싶을 때
 - 너무 빨리 받다가 차단(`HTTP 429`)되는 걸 막기 위해 대기 시간을 늘리고 싶을 때
-- 특정 엔진(`yt-dlp`, `gallery-dl`, `streamlink`, `custom_cli`)을 고정하고 싶을 때
+- 특정 엔진(`yt-dlp`, `gallery-dl`, `streamlink`)을 고정하고 싶을 때
+
+### 먼저 공식 지원 사이트 목록 확인하기 (강력 권장)
+프로파일을 만들 때는 **아래 3개 기본 엔진의 공식 지원 사이트 목록에서 해당 사이트를 먼저 찾아, 지원하는 엔진으로 프로파일을 만드는 것을 강력히 권장합니다.**
+
+- **영상 / 오디오 (`yt-dlp`):** https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md
+- **이미지 / 갤러리 (`gallery-dl`):** https://codeberg.org/mikf/gallery-dl/src/branch/master/docs/supportedsites.md
+- **라이브 방송 (`streamlink`):** https://streamlink.github.io/plugins.html
 
 ### 만드는 방법
 1. Flumebox에서 **⚙ 설정 → 프로파일** 탭을 엽니다.
@@ -30,9 +37,11 @@ Flumebox는 대부분의 인기 영상·이미지 사이트를 별도 설정 없
 
 ---
 
-## 2. 지원하지 않는 사이트? AI에게 플러그인 만들어달라고 하기
+## 2. 지원하지 않는 사이트? AI로 플러그인 만들기 *(실험적 기능 · 미검증)*
 
-`yt-dlp`나 `gallery-dl`이 지원하지 않는 웹사이트라도, 작은 Python 스크립트 하나(`custom_cli`)만 연결하면 Flumebox에서 똑같이 다운로드할 수 있습니다.
+> **실험적 기능 · 미검증 (Experimental · Not Tested):** Python 커스텀 추출기(`custom_cli`)와 제네릭 어댑터는 **아직 실제 환경에서 충분히 테스트되지 않았습니다.** 위 `yt-dlp`·`gallery-dl`·`streamlink` 공식 목록에 있는 사이트라면 반드시 기본 엔진으로 프로파일을 만들어 사용하는 것을 권장합니다.
+
+기본 엔진 3곳 모두에서 지원하지 않는 웹사이트라면, 작은 Python 스크립트(`custom_cli`)를 연결해 시도해 볼 수 있습니다.
 
 **어떻게 동작하나요?**
 - 스크립트가 **직접 파일을 다운받거나 진행률 표시·폴더 정리를 할 필요가 전혀 없습니다.**

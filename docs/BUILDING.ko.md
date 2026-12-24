@@ -74,7 +74,9 @@ media-crawler-cli.exe schema --json
 
 ---
 
-## MCP 서버 (`stdio` JSON-RPC 2.0)
+## MCP 서버 (`stdio` JSON-RPC 2.0) *(실험적 기능 · 미검증)*
+
+> **실험적 기능 · 미검증 (Experimental · Not Tested):** MCP 서버는 현재 실험적 단계이며 실제 클라이언트 환경에서 충분히 테스트되지 않았습니다.
 
 ```powershell
 media-crawler-mcp.exe --app-data .\app_data
