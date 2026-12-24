@@ -298,23 +298,84 @@ fn map_soop_flag_to_grid(arg: &str) -> String {
     }
 }
 
-/// Auto-wires the bundled `soop_grid.py` Streamlink plugin for SOOP URLs and maps
-/// `--soop-*` auth flags to `--soop-grid-*`. For password-only rooms without an
-/// account login, delegates to built-in HLS (`--soop-grid-transport hls`).
-fn build_effective_streamlink_extra_args(url: &str, cfg: &EffectiveJobConfig) -> Vec<String> {
+fn has_auto_soop_grid_plugin(url: &str, cfg: &EffectiveJobConfig) -> bool {
     let has_user_plugin_dir = cfg
         .streamlink_extra_args
         .iter()
         .any(|a| a == "--plugin-dir" || a.starts_with("--plugin-dir="));
-    let use_soop_grid = is_soop_url(url)
+    is_soop_url(url)
         && !has_user_plugin_dir
         && cfg
             .streamlink_plugins_dir
             .as_deref()
             .map(|d| d.join("soop_grid.py").is_file())
-            .unwrap_or(false);
+            .unwrap_or(false)
+}
 
-    if !use_soop_grid {
+fn map_soop_grid_flag_to_builtin(arg: &str) -> Option<String> {
+    let pairs = [
+        ("--soop-grid-username", "--soop-username"),
+        ("--soop-grid-account", "--soop-username"),
+        ("--soop-grid-password", "--soop-password"),
+        ("--soop-grid-stream-password", "--soop-stream-password"),
+        ("--soop-grid-purge-credentials", "--soop-purge-credentials"),
+    ];
+    for (from, to) in pairs {
+        if arg == from {
+            return Some(to.to_string());
+        }
+        if let Some(rest) = arg.strip_prefix(&format!("{from}=")) {
+            return Some(format!("{to}={rest}"));
+        }
+    }
+    None
+}
+
+fn is_soop_grid_value_flag_to_skip(arg: &str) -> bool {
+    matches!(
+        arg,
+        "--soop-grid-transport"
+            | "--soop-grid-startup-retries"
+            | "--soop-grid-startup-window"
+            | "--soop-grid-duration"
+            | "--soop-grid-max-bytes"
+            | "--soop-grid-diagnostics"
+    )
+}
+
+fn build_builtin_soop_metadata_extra_args(cfg: &EffectiveJobConfig) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut skip_next = false;
+    for raw in &cfg.streamlink_extra_args {
+        if skip_next {
+            skip_next = false;
+            continue;
+        }
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if let Some(mapped) = map_soop_grid_flag_to_builtin(trimmed) {
+            out.push(mapped);
+            continue;
+        }
+        if is_soop_grid_value_flag_to_skip(trimmed) {
+            skip_next = true;
+            continue;
+        }
+        if trimmed.starts_with("--soop-grid-") {
+            continue;
+        }
+        out.push(trimmed.to_string());
+    }
+    out
+}
+
+/// Auto-wires the bundled `soop_grid.py` Streamlink plugin for SOOP URLs and maps
+/// `--soop-*` auth flags to `--soop-grid-*`. For password-only rooms without an
+/// account login, delegates to built-in HLS (`--soop-grid-transport hls`).
+fn build_effective_streamlink_extra_args(url: &str, cfg: &EffectiveJobConfig) -> Vec<String> {
+    if !has_auto_soop_grid_plugin(url, cfg) {
         return cfg
             .streamlink_extra_args
             .iter()
@@ -419,6 +480,32 @@ pub fn build_inspect_args(
     cfg: &EffectiveJobConfig,
     cookie_file: Option<&Path>,
 ) -> CoreResult<Vec<String>> {
+    build_inspect_args_with_extra(url, cfg, cookie_file, build_effective_streamlink_extra_args(url, cfg))
+}
+
+/// Builds `streamlink --json` arguments specifically for pre-record metadata (`author`, `title`,
+/// `id`, `category`). Because sideloaded `soop_grid.py` does not implement Streamlink metadata
+/// getters, SOOP URLs temporarily query the built-in `soop` plugin while actual recording still
+/// uses `soop_grid.py`.
+pub fn build_metadata_inspect_args(
+    url: &str,
+    cfg: &EffectiveJobConfig,
+    cookie_file: Option<&Path>,
+) -> CoreResult<Vec<String>> {
+    let extra = if has_auto_soop_grid_plugin(url, cfg) {
+        build_builtin_soop_metadata_extra_args(cfg)
+    } else {
+        build_effective_streamlink_extra_args(url, cfg)
+    };
+    build_inspect_args_with_extra(url, cfg, cookie_file, extra)
+}
+
+fn build_inspect_args_with_extra(
+    url: &str,
+    cfg: &EffectiveJobConfig,
+    cookie_file: Option<&Path>,
+    extra_args: Vec<String>,
+) -> CoreResult<Vec<String>> {
     let mut args = vec!["--json".to_string()];
     if let Some(proxy) = cfg.proxy.as_deref().filter(|s| !s.trim().is_empty()) {
         args.push("--http-proxy".to_string());
@@ -437,7 +524,7 @@ pub fn build_inspect_args(
             }
         }
     }
-    args.extend(build_effective_streamlink_extra_args(url, cfg));
+    args.extend(extra_args);
     args.push(url.to_string());
     Ok(args)
 }
@@ -624,7 +711,7 @@ async fn fetch_pre_record_metadata(
     cfg: &EffectiveJobConfig,
     cookie_file: Option<&Path>,
 ) -> Option<StreamlinkMetadata> {
-    let args = build_inspect_args(url, cfg, cookie_file).ok()?;
+    let args = build_metadata_inspect_args(url, cfg, cookie_file).ok()?;
     let mut proc = spawn_managed_command(bin, &args, None, &[], false).ok()?;
     let stdout = proc.stdout.take();
     let out_task = tokio::spawn(async move {
@@ -1099,5 +1186,45 @@ mod tests {
         )
         .unwrap();
         assert!(!twitch_args.contains(&"--plugin-dir".to_string()));
+    }
+
+    #[test]
+    fn metadata_inspect_uses_builtin_soop_plugin_for_tags_when_soop_grid_is_active() {
+        use super::build_metadata_inspect_args;
+        use crate::profile::{merge_config, GlobalDefaults, JobOverrides};
+        use std::fs;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let pdir = tmp.path().join("plugins");
+        fs::create_dir_all(&pdir).unwrap();
+        fs::write(pdir.join("soop_grid.py"), "# dummy").unwrap();
+
+        let overrides = JobOverrides {
+            extra_args: Some(vec![
+                "--soop-grid-username".to_string(),
+                "my_id".to_string(),
+                "--soop-grid-password".to_string(),
+                "secret_pw".to_string(),
+                "--soop-grid-transport".to_string(),
+                "grid".to_string(),
+                "--soop-grid-require-adult".to_string(),
+                "--soop-grid-stream-password=room_pw".to_string(),
+            ]),
+            ..JobOverrides::default()
+        };
+        let mut cfg = merge_config(&GlobalDefaults::default(), None, &overrides, false);
+        cfg.streamlink_plugins_dir = Some(pdir);
+
+        let args =
+            build_metadata_inspect_args("https://play.sooplive.com/example/12345", &cfg, None)
+                .unwrap();
+        assert_eq!(args.first().map(String::as_str), Some("--json"));
+        assert!(!args.contains(&"--plugin-dir".to_string()));
+        assert!(args.contains(&"--soop-username".to_string()));
+        assert!(args.contains(&"--soop-password".to_string()));
+        assert!(args.contains(&"--soop-stream-password=room_pw".to_string()));
+        assert!(!args.contains(&"--soop-grid-transport".to_string()));
+        assert!(!args.contains(&"grid".to_string()));
+        assert!(!args.contains(&"--soop-grid-require-adult".to_string()));
     }
 }
