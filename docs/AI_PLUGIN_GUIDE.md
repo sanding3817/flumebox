@@ -1,110 +1,113 @@
 <p><a href="../README.md">← Back to README</a> · <strong>English</strong> | <a href="AI_PLUGIN_GUIDE.ko.md">한국어</a></p>
 
-# Site Profiles & Building Plugins with AI
+# Creating Site Profiles (with AI Prompt)
 
-Flumebox already handles most popular video and image sites automatically. This guide shows you how to:
-1. **Customize how a specific site behaves** using a **Site Profile** (no coding required).
-2. **Add support for an unsupported website** by asking an AI (ChatGPT, Claude, Gemini, etc.) to write a small plugin for you.
+Flumebox can download from thousands of websites out of the box using its 3 built-in engines: **`yt-dlp`**, **`gallery-dl`**, and **`streamlink`**.
+
+When you want custom settings for a specific website (dedicated folder, login cookies, rate-limit delays, or Streamlink plugin options like `--soop-username` / `--twitch-api-header`), you can create a **Site Profile** — either directly in the GUI or by letting an AI (ChatGPT, Claude, Gemini) generate the `profile.json` for you.
 
 ---
 
-## Part 1: Creating a Site Profile (Recommended · No Coding)
+## Step 1: Check Which Built-In Engine Supports Your Site
 
-Use a Site Profile when you want special rules for a specific website — for example:
-- Always save files from a site into its own subfolder
-- Attach a dedicated login `cookies.txt` file
-- Add a polite delay between downloads to avoid rate limits (`HTTP 429`)
-- Force a specific engine (`yt-dlp`, `gallery-dl`, or `streamlink`)
-
-### Check Official Supported Sites First (Strongly Recommended)
-Before writing any custom script, **check whether your site is already supported by one of the 3 built-in engines** and create a profile using that engine. Built-in engines are actively maintained and far more reliable:
+Before creating a profile, check the 3 official supported-sites lists to see which engine supports your site:
 
 - **Videos / Audio (`yt-dlp`):** https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md
 - **Images / Galleries (`gallery-dl`):** https://codeberg.org/mikf/gallery-dl/src/branch/master/docs/supportedsites.md
 - **Live Streams (`streamlink`):** https://streamlink.github.io/plugins.html
 
-### How to Create One
-1. Open **⚙ Settings → Profiles** in Flumebox.
-2. Click **+ New Profile**.
-3. Fill in the key fields:
-   - **ID:** Short lowercase identifier (e.g. `my_site`).
-   - **Display Name:** Friendly name shown in the UI (e.g. `My Site`).
-   - **Domain / URL Pattern:** The website domain this profile should match (e.g. `example.com`).
-   - **Default Engine:** Choose `yt-dlp` (videos), `gallery-dl` (galleries/images), `streamlink` (live), or `custom_cli` (your custom script).
-   - **Cookie Mode:** Inherit the global cookie, import a site-only `cookies.txt`, or disable cookies.
-   - **Delays (optional):** Set a wait range (e.g. `2` ~ `5` sec) if the site blocks rapid requests.
-   - **Profile Notes (top box):** Write a reminder about what credentials or CLI flags this site needs (great when sharing profiles — see the built-in `SOOP` sample profile).
-   - **Extra CLI Args (optional):** For Streamlink plugins that use non-cookie authentication (such as SOOP `--soop-username ID --soop-password PW` or Twitch `--twitch-api-header "Authorization=OAuth TOKEN"`), wrap values with spaces in double quotes. Passwords and tokens are automatically masked as `[REDACTED]` in logs and history.
-4. Click **Save**. From now on, any matching URL automatically uses this profile.
+> **Tip:** Many sites support multiple engines (for example, `gallery-dl` for photo posts and `yt-dlp` for video reels, or `streamlink` for live streams). You can set one as the default engine and add URL-pattern overrides if needed.
 
 ---
 
-## Part 2: Adding an Unsupported Site with AI *(Experimental · Not Tested)*
+## Step 2: Generate `profile.json` with AI (Copy-Paste Prompt)
 
-> **Experimental · Not Tested:** Python custom extractors (`custom_cli`) and the generic site adapter have **not yet been real-world tested**. Whenever your target site appears in the `yt-dlp`, `gallery-dl`, or `streamlink` supported-sites lists above, **using a built-in engine profile is strongly recommended**.
-
-If none of the built-in engines support a site, Flumebox lets you try plugging in a tiny Python script (`custom_cli`).
-
-**How it works (in plain English):**
-- Your script **does NOT need to download files, show progress bars, or manage folders.**
-- It only reads a URL from Flumebox, finds the direct image/video links on that page, and prints them as JSON.
-- Flumebox takes care of everything else: fast downloading, progress bars, login cookies, duplicate skipping, and file naming.
-
-### Step 1: Copy-Paste This Prompt to Your AI
-
-Copy the template below, fill in the `[...]` parts at the bottom, and paste it into **ChatGPT, Claude, or Gemini**:
+Copy the prompt below, fill in the `[...]` lines at the bottom, and paste it into **ChatGPT, Claude, or Gemini**:
 
 ```text
-Please write a Python 3 custom extractor script for Flumebox (`custom_cli` v1 protocol) for the website below.
+Please create a Flumebox Site Profile (`profile.json`) using one of the 3 built-in engines (`yt-dlp`, `gallery-dl`, or `streamlink`).
 
-[Strict Flumebox v1 Contract]
-1. Flumebox starts this script and sends ONE JSON object to `stdin` (UTF-8):
-   {
-     "v": 1,
-     "url": "https://target-site.example/post/123",
-     "cookie_file": "C:/path/to/cookies.txt" | null,
-     "options": {}
-   }
-2. The script must print ONLY ONE JSON object to `stdout` (UTF-8) and nothing else:
-   {
-     "v": 1,
-     "title": "Post or gallery title",
-     "uploader": "Author or channel name",
-     "items": [
-       {
-         "url": "https://cdn.target-site.example/image01.jpg",
-         "filename": "01.jpg",
-         "type": "image",
-         "headers": {
-           "Referer": "https://target-site.example/post/123",
-           "User-Agent": "Mozilla/5.0 ..."
-         }
-       }
-     ]
-   }
-   - `type` must be `"image"` or `"video"`.
-   - `items` must contain direct downloadable media URLs (not HTML pages).
-   - Include `Referer` and `User-Agent` in `headers` if the CDN checks them.
-3. NEVER print debug logs or warnings to `stdout`. Send all logs to `sys.stderr`.
-4. If `cookie_file` is provided, load it as a Netscape cookie file (`http.cookiejar.MozillaCookieJar`), and NEVER print cookie values or session tokens to stdout/stderr.
-5. Prefer Python standard library (`urllib.request`, `http.cookiejar`, `json`, `re`) so it runs without extra pip installs unless strictly required.
-6. Also give me the exact Flumebox Site Profile fields to enter (`ID`, `Display Name`, `Domain`, `Engine: custom_cli`, and the command to run).
+[Strict Flumebox SiteProfile JSON Schema (v1)]
+Output ONLY a valid JSON object matching this exact structure:
+{
+  "schema_version": 1,
+  "id": "site_id_lowercase",
+  "name": "Display Name",
+  "description": "Short setup notes for the user (e.g., whether login cookies are needed, or which Extra CLI Args like --soop-username / --twitch-api-header to fill in).",
+  "enabled": true,
+  "match_patterns": [
+    "^https?://(www\\.)?example\\.com/.*"
+  ],
+  "routing": {
+    "default_engine": "yt-dlp",
+    "overrides": []
+  },
+  "engine_options": {
+    "yt_dlp": {
+      "extra_args": []
+    },
+    "gallery_dl": {
+      "extractor": "",
+      "options": {}
+    },
+    "streamlink": {
+      "extra_args": []
+    }
+  },
+  "network": {
+    "cookie_source": "inherit_global",
+    "cookie_profile_id": null,
+    "cookie_required": false,
+    "max_concurrency": 1,
+    "sleep_interval_sec": [2, 5],
+    "sleep_request_sec": null,
+    "sleep_429_sec": null,
+    "user_agent": null,
+    "proxy": null
+  },
+  "output": {
+    "subfolder": "SiteName/{uploader}",
+    "filename_template": "{date}_{title}_[{id}]",
+    "filename_suffix": "",
+    "use_archive": true,
+    "inherit_filename_policy": true
+  },
+  "post_process": {
+    "ffmpeg_preset": "none",
+    "custom_ffmpeg_args": []
+  }
+}
 
-[My Target Website Info]
-- Example page URL: [PASTE AN EXAMPLE URL HERE]
-- What I want to download: [e.g., all full-size images in the post / the main mp4 video]
-- Does it require login? [Yes / No]
-- Page HTML snippet or Network/API JSON response (optional, helps accuracy a lot):
-  [PASTE HTML SNIPPET OR API RESPONSE HERE]
+[Rules]
+1. `routing.default_engine` MUST be one of: `"yt-dlp"`, `"gallery-dl"`, or `"streamlink"`.
+2. `id` must be lowercase letters, numbers, or underscores only (e.g. `twitch`, `soop`, `vimeo`).
+3. `match_patterns` must be valid Rust regex patterns matching the site's URLs.
+4. `cookie_source` must be `"inherit_global"`, `"custom"`, or `"none"`.
+5. For `streamlink` sites that use non-cookie authentication (e.g., username/password or API header flags), leave personal secrets empty and write clear step-by-step instructions in `"description"` telling the user what to put in `Extra CLI Args` (e.g. `--twitch-api-header "Authorization=OAuth YOUR_TOKEN"`). Passwords and tokens are automatically redacted in Flumebox logs.
+6. For live recording (`streamlink`), set `"use_archive": false`.
+7. Keep `"ffmpeg_preset": "none"` (lossless original preservation).
+
+[My Target Website]
+- Website name & example URL: [PASTE SITE NAME AND EXAMPLE URL HERE]
+- Preferred engine (`yt-dlp` / `gallery-dl` / `streamlink` / let AI choose): [CHOOSE ONE]
+- Does it require login or special options? [e.g., cookies / username+password / rate-limit delay / none]
 ```
 
-> **Tip:** If the site loads media dynamically, open DevTools (`F12`) → **Network** tab in your browser, filter by `Fetch/XHR` or `Img`/`Media`, and paste a sample response or image URL into the prompt. The AI will nail it on the first try!
+---
 
-### Step 2: Plug the Script into Flumebox
-1. Save the Python script the AI gave you — for example, `extractors/my_site.py` inside your Flumebox folder.
-   *(Need a working reference? See [examples/custom_extractor_sample.py](../examples/custom_extractor_sample.py).)*
-2. In Flumebox, open **⚙ Settings → Profiles → + New Profile**.
-3. Fill in **ID**, **Display Name**, and the site's **Domain**.
-4. Set **Default Engine** to **`custom_cli`**, and enter the command (e.g. `python extractors/my_site.py`).
-5. Paste a real URL into the **Test Extractor** box and click **Run Test** to verify it returns your media items.
-6. Click **Save** — now you can paste links from that site into Flumebox just like any built-in site!
+## Step 3: Apply the Profile in Flumebox
+
+You can add the generated `profile.json` in either of two ways:
+
+### Option A: Drop the File into the Profiles Folder (Easiest)
+1. In Flumebox, open **⚙ Settings → Profiles** and click **📂 Profiles Folder**.
+2. Create a folder named after the profile `id` (for example, `twitch`) and save the AI's JSON inside it as `profile.json` (`<profiles_folder>/twitch/profile.json`).
+3. Back in Flumebox, click **Refresh** — your new profile appears in the list!
+4. Check the **Profile Notes / Setup Guide** box at the top of the editor and fill in any cookies or Extra CLI Args it mentions, then click **Save**.
+
+### Option B: Create Manually in the GUI
+1. Open **⚙ Settings → Profiles → + New Profile**.
+2. Fill in **ID**, **Display Name**, **Default Engine** (`yt-dlp`, `gallery-dl`, or `streamlink`), **Domain / URL Patterns**, and any notes in the top **Profile Notes** box.
+   - For Streamlink plugins that use non-cookie flags (like SOOP `--soop-username ID --soop-password PW` or Twitch `--twitch-api-header "Authorization=OAuth TOKEN"`), put them in **Extra CLI Args** (wrap values with spaces in `"double quotes"` — passwords and tokens are automatically masked as `[REDACTED]` in logs).
+   - See the built-in **`SOOP`** sample profile for a working example.
+3. Click **Save**.

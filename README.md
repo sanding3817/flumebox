@@ -76,14 +76,14 @@ The portable ZIP release already includes the ready-to-use browser extension in 
 
 ---
 
-## Creating Site Profiles & AI Plugins
+## Creating Site Profiles (with AI)
 
-Want to customize how a specific site behaves (separate save folder, login cookies, slower request speed to avoid rate limits), or download from a **website that isn't supported yet**?
+Want to add a new site or customize how a site behaves (dedicated folder, login cookies, rate-limit delays, or Streamlink login/API flags)?
 
-- **Customizing a site (Recommended):** Check whether your site is already supported by [`yt-dlp`](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md), [`gallery-dl`](https://codeberg.org/mikf/gallery-dl/src/branch/master/docs/supportedsites.md), or [`streamlink`](https://streamlink.github.io/plugins.html), then open **⚙ Settings → Profiles → + New Profile** to set its domain, engine, cookies, and delay.
-- **Unsupported site? AI / Python / generic adapter *(Experimental · Not Tested)*:** If none of the built-in engines support your site, you can copy our ready-made prompt into ChatGPT, Claude, or Gemini to try generating a Python plugin.
+1. Check whether your site is supported by [`yt-dlp`](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md), [`gallery-dl`](https://codeberg.org/mikf/gallery-dl/src/branch/master/docs/supportedsites.md), or [`streamlink`](https://streamlink.github.io/plugins.html) *(strongly recommended)*.
+2. Use our ready-made AI prompt to have ChatGPT, Claude, or Gemini generate a `profile.json` for you, or edit it right inside **⚙ Settings → Profiles**.
 
-👉 **[Read the Site Profile & AI Plugin Guide (with Copy-Paste Prompt)](docs/AI_PLUGIN_GUIDE.md)**
+👉 **[Read the Site Profile & AI Prompt Guide](docs/AI_PLUGIN_GUIDE.md)**
 
 ---
 

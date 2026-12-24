@@ -76,14 +76,14 @@
 
 ---
 
-## 사이트 프로파일 만들기 & AI로 플러그인 제작하기
+## 사이트 프로파일 만들기 (AI 활용)
 
-특정 사이트만 **전용 폴더·로그인 쿠키·느린 대기 시간**을 적용하고 싶거나, 기본 도구가 **지원하지 않는 사이트**를 받고 싶으신가요?
+원하는 사이트를 새로 추가하거나 전용 폴더·로그인 쿠키·속도 제한·Streamlink 인증 옵션을 설정하고 싶으신가요?
 
-- **사이트 프로파일 만들기 (권장):** 먼저 [`yt-dlp`](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md), [`gallery-dl`](https://codeberg.org/mikf/gallery-dl/src/branch/master/docs/supportedsites.md), [`streamlink`](https://streamlink.github.io/plugins.html) 공식 지원 목록에서 해당 사이트를 확인한 뒤, **⚙ 설정 → 프로파일 → + 새 프로파일**에서 도메인과 엔진·쿠키·대기 시간을 지정하는 것을 권장합니다.
-- **미지원 사이트용 AI / Python / 제네릭 어댑터 *(실험적 기능 · 미검증)*:** 위 기본 엔진에서 지원하지 않는 사이트라면, 준비된 예시 프롬프트를 ChatGPT·Claude·Gemini에 붙여넣어 Python 플러그인 제작을 시도해 볼 수 있습니다.
+1. 먼저 [`yt-dlp`](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md), [`gallery-dl`](https://codeberg.org/mikf/gallery-dl/src/branch/master/docs/supportedsites.md), [`streamlink`](https://streamlink.github.io/plugins.html) 공식 지원 목록에서 해당 사이트를 확인하세요 *(강력 권장)*.
+2. 준비된 AI 프롬프트를 ChatGPT·Claude·Gemini에 붙여넣어 `profile.json`을 바로 생성하거나, **⚙ 설정 → 프로파일**에서 직접 만들 수 있습니다.
 
-👉 **[사이트 프로파일 & AI 플러그인 만들기 가이드 (복사해서 쓰는 프롬프트 포함)](docs/AI_PLUGIN_GUIDE.ko.md)**
+👉 **[사이트 프로파일 & AI 프롬프트 가이드 보기](docs/AI_PLUGIN_GUIDE.ko.md)**
 
 ---
 
