@@ -225,6 +225,7 @@ export interface SiteProfile {
   schema_version: number;
   id: string;
   name: string;
+  description?: string | null;
   enabled: boolean;
   match_patterns: string[];
   routing: SiteRouting;

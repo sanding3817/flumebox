@@ -436,6 +436,8 @@ pub struct SiteProfile {
     pub schema_version: u32,
     pub id: String,
     pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     #[serde(default = "default_enabled")]
     pub enabled: bool,
     #[serde(default)]
@@ -1431,6 +1433,7 @@ pub fn default_sample_profiles() -> Vec<SiteProfile> {
         schema_version: 1,
         id: "youtube".to_string(),
         name: "YouTube".to_string(),
+        description: None,
         enabled: true,
         match_patterns: vec![
             r"^https?://(www\.|m\.|music\.)?youtube\.com/.*".to_string(),
@@ -1484,6 +1487,7 @@ pub fn default_sample_profiles() -> Vec<SiteProfile> {
         schema_version: 1,
         id: "x_twitter".to_string(),
         name: "X (Twitter)".to_string(),
+        description: None,
         enabled: true,
         match_patterns: vec![r"^https?://(www\.)?(x|twitter)\.com/.*".to_string()],
         routing: SiteRouting {
@@ -1542,6 +1546,7 @@ pub fn default_sample_profiles() -> Vec<SiteProfile> {
         schema_version: 1,
         id: "pixiv".to_string(),
         name: "Pixiv".to_string(),
+        description: None,
         enabled: true,
         match_patterns: vec![r"^https?://(www\.)?pixiv\.net/.*".to_string()],
         routing: SiteRouting {
@@ -1602,6 +1607,7 @@ pub fn default_sample_profiles() -> Vec<SiteProfile> {
         schema_version: 1,
         id: "instagram".to_string(),
         name: "Instagram".to_string(),
+        description: None,
         enabled: true,
         match_patterns: vec![
             r"^https?://(www\.|m\.)?instagram\.com/.*".to_string(),
@@ -1656,7 +1662,60 @@ pub fn default_sample_profiles() -> Vec<SiteProfile> {
         },
     };
 
-    vec![youtube, x_twitter, pixiv, instagram]
+    let soop = SiteProfile {
+        schema_version: 1,
+        id: "soop".to_string(),
+        name: "SOOP".to_string(),
+        description: Some(
+            "로그인 방송이나 비밀번호 방 녹화 시 아래 '추가 CLI 인자' 칸에 입력하세요.\n\
+             • 계정 로그인: --soop-username 아이디 --soop-password 비밀번호\n\
+             • 비밀번호 방: --soop-stream-password 방비밀번호\n\
+             (비밀번호·토큰 값은 로그 콘솔과 DB 기록에서 자동으로 [REDACTED] 마스킹됩니다.)"
+                .to_string(),
+        ),
+        enabled: true,
+        match_patterns: vec![
+            r"^https?://(www\.)?play\.sooplive\.(com|co\.kr)/.*".to_string(),
+            r"^https?://(www\.)?play\.afreecatv\.com/.*".to_string(),
+        ],
+        routing: SiteRouting {
+            default_engine: EngineKind::Streamlink,
+            overrides: Vec::new(),
+        },
+        engine_options: EngineOptions {
+            yt_dlp: YtDlpOptions::default(),
+            gallery_dl: GalleryDlOptions::default(),
+            custom_cli: CustomCliOptions::default(),
+            streamlink: StreamlinkOptions::default(),
+        },
+        network: NetworkConfig {
+            cookie_source: Some(CookieSource::None),
+            cookie_profile_id: None,
+            cookie_required: false,
+            max_concurrency: 1,
+            sleep_interval_sec: [1, 3],
+            sleep_request_sec: None,
+            sleep_429_sec: None,
+            user_agent: None,
+            proxy: None,
+        },
+        output: OutputConfig {
+            subfolder: "SOOP/{uploader}".to_string(),
+            filename_template: "{date}_{title}_[{id}]".to_string(),
+            filename_suffix: String::new(),
+            use_archive: false,
+            archive_abort_after: None,
+            max_items: None,
+            inherit_filename_policy: true,
+            filename_policy: None,
+        },
+        post_process: PostProcessConfig {
+            ffmpeg_preset: FfmpegPreset::None,
+            custom_ffmpeg_args: Vec::new(),
+        },
+    };
+
+    vec![youtube, x_twitter, pixiv, instagram, soop]
 }
 
 pub struct ProfileStore {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { tf } from "../../i18n";
 import { invokeCmd } from "../../ipc";
 import {
   appPaths,
@@ -30,6 +31,7 @@ import {
   fmtCookieExpiry,
   FOLDER_PRESETS,
   formatError,
+  formatShellArgs,
   insertTokenAtCursor,
   isConflictPolicy,
   isEmojiPolicy,
@@ -41,6 +43,7 @@ import {
   parseFfmpegPreset,
   parsePreferredCodec,
   parseQualityPreset,
+  parseShellArgs,
   presetValueOf,
   renderPolicyPreviewLines,
   resolveImpersonate,
@@ -98,6 +101,7 @@ function blankSiteProfile(): SiteProfile {
     schema_version: 1,
     id: "custom_site",
     name: "Custom Site",
+    description: null,
     enabled: true,
     match_patterns: ["^https?://example\\.com/.*"],
     routing: { default_engine: "yt-dlp", overrides: [] },
@@ -203,8 +207,8 @@ export function ProfilesTab() {
     setSelectedProfileId(clone.id);
     setDraft(clone);
     setRawJson(JSON.stringify(clone, null, 2));
-    setExtraArgsText(extras.join(" "));
-    setCustomArgsText((clone.engine_options.custom_cli.args || []).join(" "));
+    setExtraArgsText(formatShellArgs(extras));
+    setCustomArgsText(formatShellArgs(clone.engine_options.custom_cli.args || []));
     setPatternsText((clone.match_patterns || []).join("\n"));
     setSleepReqMin(
       clone.network.sleep_request_sec?.[0] != null
@@ -427,7 +431,7 @@ export function ProfilesTab() {
   const onTestCustomCli = async (): Promise<void> => {
     if (!draft) return;
     const command = draft.engine_options.custom_cli.command.trim();
-    const args = customArgsText.trim().split(/\s+/).filter(Boolean);
+    const args = parseShellArgs(customArgsText);
     const url = testUrl.trim();
     if (!command) {
       profileFeedback.value = {
@@ -676,6 +680,34 @@ export function ProfilesTab() {
                 </div>
               </div>
 
+              <div
+                class={`profile-note-box${draft.description?.trim() ? " has-note" : ""}`}
+              >
+                <label class="field-row">
+                  <span class="field-label">
+                    {tf(
+                      "pf.description",
+                      "프로파일 설명 / 설정 안내 (어디에 무슨 값을 넣어야 하는지 메모)",
+                    )}
+                  </span>
+                  <textarea
+                    rows={2}
+                    placeholder={tf(
+                      "pf.description_ph",
+                      '예: SOOP 로그인 방송은 아래 추가 CLI 인자에 --soop-username 아이디 --soop-password 비번 입력 / Twitch는 --twitch-api-header "Authorization=OAuth 토큰" 입력',
+                    )}
+                    value={draft.description || ""}
+                    onInput={(e) => {
+                      const raw = e.currentTarget.value;
+                      updateDraft((prev) => ({
+                        ...prev,
+                        description: raw.trim() ? raw : null,
+                      }));
+                    }}
+                  />
+                </label>
+              </div>
+
               <div class="form-grid">
                 <label class="field-row">
                   <span class="field-label">ID</span>
@@ -709,10 +741,7 @@ export function ProfilesTab() {
                       if (nextEng !== "yt-dlp" && advDetailsRef.current) {
                         advDetailsRef.current.open = false;
                       }
-                      const arr = extraArgsText
-                        .trim()
-                        .split(/\s+/)
-                        .filter(Boolean);
+                      const arr = parseShellArgs(extraArgsText);
                       updateDraft((prev) => ({
                         ...prev,
                         routing: { ...prev.routing, default_engine: nextEng },
@@ -1210,17 +1239,20 @@ export function ProfilesTab() {
                 </label>
                 <label class="field-row span-2">
                   <span class="field-label">
-                    추가 CLI 인자 (extra_args, 공백 구분)
+                    {tf(
+                      "pf.extra_args_hint",
+                      '추가 CLI 인자 (extra_args · 공백 포함 값은 "큰따옴표"로 감싸기 · 비밀번호/토큰 자동 마스킹)',
+                    )}
                   </span>
                   <input
                     type="text"
                     class="mono"
-                    placeholder="예: --embed-metadata --write-subs"
+                    placeholder='예: --soop-username ID --soop-password PW  /  --twitch-api-header "Authorization=OAuth TOKEN"'
                     value={extraArgsText}
                     onInput={(e) => {
                       const text = e.currentTarget.value;
                       setExtraArgsText(text);
-                      const arr = text.trim().split(/\s+/).filter(Boolean);
+                      const arr = parseShellArgs(text);
                       updateDraft((prev) => ({
                         ...prev,
                         engine_options: {
@@ -1318,7 +1350,35 @@ export function ProfilesTab() {
                   <strong style={{ display: "block", marginBottom: "8px" }}>
                     외부 Python / CLI 추출기 설정 (custom_cli · v1 stdio JSON)
                   </strong>
-                  <div class="form-grid">
+                  <div
+                class={`profile-note-box${draft.description?.trim() ? " has-note" : ""}`}
+              >
+                <label class="field-row">
+                  <span class="field-label">
+                    {tf(
+                      "pf.description",
+                      "프로파일 설명 / 설정 안내 (어디에 무슨 값을 넣어야 하는지 메모)",
+                    )}
+                  </span>
+                  <textarea
+                    rows={2}
+                    placeholder={tf(
+                      "pf.description_ph",
+                      '예: SOOP 로그인 방송은 아래 추가 CLI 인자에 --soop-username 아이디 --soop-password 비번 입력 / Twitch는 --twitch-api-header "Authorization=OAuth 토큰" 입력',
+                    )}
+                    value={draft.description || ""}
+                    onInput={(e) => {
+                      const raw = e.currentTarget.value;
+                      updateDraft((prev) => ({
+                        ...prev,
+                        description: raw.trim() ? raw : null,
+                      }));
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div class="form-grid">
                     <label class="field-row">
                       <span class="field-label">실행 명령 (command)</span>
                       <input
@@ -1351,7 +1411,7 @@ export function ProfilesTab() {
                         onInput={(e) => {
                           const text = e.currentTarget.value;
                           setCustomArgsText(text);
-                          const arr = text.trim().split(/\s+/).filter(Boolean);
+                          const arr = parseShellArgs(text);
                           updateDraft((prev) => ({
                             ...prev,
                             engine_options: {
@@ -1404,7 +1464,35 @@ export function ProfilesTab() {
                   <strong style={{ display: "block", marginBottom: "8px" }}>
                     사이트 전용 파일 이름 &amp; 폴더 정책
                   </strong>
-                  <div class="form-grid">
+                  <div
+                class={`profile-note-box${draft.description?.trim() ? " has-note" : ""}`}
+              >
+                <label class="field-row">
+                  <span class="field-label">
+                    {tf(
+                      "pf.description",
+                      "프로파일 설명 / 설정 안내 (어디에 무슨 값을 넣어야 하는지 메모)",
+                    )}
+                  </span>
+                  <textarea
+                    rows={2}
+                    placeholder={tf(
+                      "pf.description_ph",
+                      '예: SOOP 로그인 방송은 아래 추가 CLI 인자에 --soop-username 아이디 --soop-password 비번 입력 / Twitch는 --twitch-api-header "Authorization=OAuth 토큰" 입력',
+                    )}
+                    value={draft.description || ""}
+                    onInput={(e) => {
+                      const raw = e.currentTarget.value;
+                      updateDraft((prev) => ({
+                        ...prev,
+                        description: raw.trim() ? raw : null,
+                      }));
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div class="form-grid">
                     <label class="field-row">
                       <span class="field-label">폴더 정리 프리셋</span>
                       <select
@@ -1679,7 +1767,35 @@ export function ProfilesTab() {
                           기본 엔진이 yt-dlp가 아니므로 비활성화됨
                         </div>
                       )}
-                      <div class="form-grid">
+                      <div
+                class={`profile-note-box${draft.description?.trim() ? " has-note" : ""}`}
+              >
+                <label class="field-row">
+                  <span class="field-label">
+                    {tf(
+                      "pf.description",
+                      "프로파일 설명 / 설정 안내 (어디에 무슨 값을 넣어야 하는지 메모)",
+                    )}
+                  </span>
+                  <textarea
+                    rows={2}
+                    placeholder={tf(
+                      "pf.description_ph",
+                      '예: SOOP 로그인 방송은 아래 추가 CLI 인자에 --soop-username 아이디 --soop-password 비번 입력 / Twitch는 --twitch-api-header "Authorization=OAuth 토큰" 입력',
+                    )}
+                    value={draft.description || ""}
+                    onInput={(e) => {
+                      const raw = e.currentTarget.value;
+                      updateDraft((prev) => ({
+                        ...prev,
+                        description: raw.trim() ? raw : null,
+                      }));
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div class="form-grid">
                         <label class="pop-check span-2">
                           <input
                             type="checkbox"

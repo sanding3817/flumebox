@@ -1127,25 +1127,74 @@ input[type="text"]:focus, input[type="number"]:focus, input[type="date"]:focus, 
   white-space: nowrap;
 }
 
+.modal-body.modal-body-profiles {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+#settings-tab-profiles {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#settings-tab-profiles > .tab-action-bar {
+  flex-shrink: 0;
+}
+
 /* Profile Split inside Modal */
 .profile-split {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
   gap: 12px;
-  align-items: start;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+  overflow: hidden;
 }
 
 .profile-list-col {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  max-height: 62vh;
+  height: 100%;
   overflow-y: auto;
+  min-height: 0;
   min-width: 0;
+  padding-right: 4px;
 }
 
 .profile-editor-col {
+  height: 100%;
+  overflow-y: auto;
+  min-height: 0;
   min-width: 0;
+  padding-right: 4px;
+}
+
+.profile-note-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+
+.profile-note-box.has-note {
+  border-color: #2c528c;
+  background: #131d2c;
+}
+
+.profile-note-box textarea {
+  width: 100%;
+  margin-top: 4px;
+  resize: vertical;
+  min-height: 46px;
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .pf-item {

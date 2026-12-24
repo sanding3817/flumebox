@@ -33,6 +33,8 @@ Before writing any custom script, **check whether your site is already supported
    - **Default Engine:** Choose `yt-dlp` (videos), `gallery-dl` (galleries/images), `streamlink` (live), or `custom_cli` (your custom script).
    - **Cookie Mode:** Inherit the global cookie, import a site-only `cookies.txt`, or disable cookies.
    - **Delays (optional):** Set a wait range (e.g. `2` ~ `5` sec) if the site blocks rapid requests.
+   - **Profile Notes (top box):** Write a reminder about what credentials or CLI flags this site needs (great when sharing profiles — see the built-in `SOOP` sample profile).
+   - **Extra CLI Args (optional):** For Streamlink plugins that use non-cookie authentication (such as SOOP `--soop-username ID --soop-password PW` or Twitch `--twitch-api-header "Authorization=OAuth TOKEN"`), wrap values with spaces in double quotes. Passwords and tokens are automatically masked as `[REDACTED]` in logs and history.
 4. Click **Save**. From now on, any matching URL automatically uses this profile.
 
 ---

@@ -354,31 +354,61 @@ pub fn build_inspect_args(
     Ok(args)
 }
 
-/// Redacts raw cookie values in `--http-cookie KEY=VALUE` arguments so session tokens
-/// never leak into DB `command_line`, logs, CLI JSON, GUI, or MCP responses.
+fn is_secret_streamlink_flag(flag_name: &str) -> bool {
+    let lower = flag_name.to_ascii_lowercase();
+    if !lower.starts_with('-') {
+        return false;
+    }
+    if lower.contains("purge-") || lower.contains("force-") {
+        return false;
+    }
+    lower == "--http-cookie"
+        || lower.contains("password")
+        || lower.contains("passwd")
+        || lower.contains("secret")
+        || lower.contains("token")
+        || lower.contains("api-header")
+        || lower.contains("api-key")
+        || lower.contains("apikey")
+        || lower.contains("auth")
+}
+
+/// Redacts raw cookie values and secret credentials (`--http-cookie`, `--*-password`,
+/// `--*-token*`, `--*-api-header`, etc.) so session tokens and passwords never leak
+/// into DB `command_line`, logs, CLI JSON, GUI, or MCP responses.
 pub fn redact_streamlink_args(args: &[String]) -> Vec<String> {
     let mut out = Vec::with_capacity(args.len());
     let mut redact_next = false;
     for arg in args {
         if redact_next {
-            let masked = match arg.split_once('=') {
-                Some((k, _)) => format!("{k}=[REDACTED]"),
-                None => "[REDACTED]".to_string(),
-            };
-            out.push(masked);
-            redact_next = false;
-        } else if arg == "--http-cookie" {
+            if arg.starts_with('-') {
+                // Previous flag turned out to be a boolean flag with no value.
+                redact_next = false;
+            } else {
+                let masked = match arg.split_once('=') {
+                    Some((k, _)) => format!("{k}=[REDACTED]"),
+                    None => "[REDACTED]".to_string(),
+                };
+                out.push(masked);
+                redact_next = false;
+                continue;
+            }
+        }
+        if let Some((flag, rest)) = arg.split_once('=') {
+            if is_secret_streamlink_flag(flag) {
+                let masked = match rest.split_once('=') {
+                    Some((k, _)) => format!("{flag}={k}=[REDACTED]"),
+                    None => format!("{flag}=[REDACTED]"),
+                };
+                out.push(masked);
+                continue;
+            }
+        } else if is_secret_streamlink_flag(arg) {
             out.push(arg.clone());
             redact_next = true;
-        } else if let Some(rest) = arg.strip_prefix("--http-cookie=") {
-            let masked = match rest.split_once('=') {
-                Some((k, _)) => format!("--http-cookie={k}=[REDACTED]"),
-                None => "--http-cookie=[REDACTED]".to_string(),
-            };
-            out.push(masked);
-        } else {
-            out.push(arg.clone());
+            continue;
         }
+        out.push(arg.clone());
     }
     out
 }
@@ -812,5 +842,49 @@ impl EngineRunner for StreamlinkRunner {
             cancelled: false,
             graceful_cancel: false,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::redact_streamlink_args;
+
+    #[test]
+    fn redacts_streamlink_cookies_passwords_and_api_headers() {
+        let args: Vec<String> = vec![
+            "--http-cookie",
+            "NID_SES=super_secret_cookie",
+            "--soop-username",
+            "my_user",
+            "--soop-password",
+            "my_pw_1234",
+            "--soop-stream-password=room_pw",
+            "--soop-purge-credentials",
+            "--twitch-api-header",
+            "Authorization=OAuth super_secret_oauth",
+            "--twitch-access-token-param=sig=secret_sig",
+            "--twitch-low-latency",
+            "https://www.twitch.tv/example",
+            "best",
+        ]
+        .into_iter()
+        .map(String::from)
+        .collect();
+
+        let safe = redact_streamlink_args(&args);
+        let joined = safe.join(" ");
+        assert!(!joined.contains("super_secret_cookie"));
+        assert!(!joined.contains("my_pw_1234"));
+        assert!(!joined.contains("room_pw"));
+        assert!(!joined.contains("super_secret_oauth"));
+        assert!(!joined.contains("secret_sig"));
+        assert!(joined.contains("NID_SES=[REDACTED]"));
+        assert!(joined.contains("--soop-username my_user"));
+        assert!(joined.contains("--soop-password [REDACTED]"));
+        assert!(joined.contains("--soop-stream-password=[REDACTED]"));
+        assert!(joined.contains("--soop-purge-credentials"));
+        assert!(joined.contains("Authorization=[REDACTED]"));
+        assert!(joined.contains("--twitch-access-token-param=sig=[REDACTED]"));
+        assert!(joined.contains("--twitch-low-latency"));
     }
 }

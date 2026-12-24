@@ -376,7 +376,9 @@ export function SettingsModal() {
               ))}
             </div>
 
-            <div class="modal-body">
+            <div
+              class={`modal-body${activeTab === "profiles" ? " modal-body-profiles" : ""}`}
+            >
               {draft && activeTab === "general" && (
                 <GeneralTab
                   draft={draft}

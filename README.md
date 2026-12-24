@@ -62,10 +62,17 @@ External tools are downloaded directly from their official sources so licenses s
 - **Schedules:** Click **⏰ Schedule** next to a URL (or open **⏰ Schedules**) to set up automatic live recording or daily/weekly sync.
 - **History & Archive:** Open **📚 History & Archive** to inspect past downloads, clear old records, or remove an entry from the duplicate list so you can re-download it.
 
-### Optional: Connect the Browser Extension
-1. Load the browser extension for Chrome/Edge or Firefox (see [Browser Extension setup](docs/BUILDING.md#3-build-the-browser-extension-optional)).
-2. In Flumebox, go to **⚙ Settings → Tools** and click **Copy Pairing Info**.
-3. Open the extension's **⚙ Settings** and paste it in — done!
+### Optional: Install & Connect the Browser Extension
+The portable ZIP release already includes the ready-to-use browser extension in the `browser-extension/` folder:
+- **Chrome / Edge:**
+  1. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode** (top right).
+  2. Click **Load unpacked** and select the **`browser-extension/chromium`** folder inside your Flumebox folder.
+- **Firefox:**
+  1. Open `about:addons`, click the gear icon (**⚙**) at the top right, and choose **Install Add-on From File...**
+  2. Select the **`.xpi`** file inside **`browser-extension/firefox/`**.
+- **Pair with Flumebox:**
+  1. In Flumebox, open **⚙ Settings → Tools** and click **Copy Pairing Info**.
+  2. Click the extension icon → **⚙ Settings**, paste the pairing info, and save — done!
 
 ---
 

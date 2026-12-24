@@ -430,3 +430,64 @@ export function renderPolicyPreviewLines(
   }
   return single;
 }
+
+/**
+ * Splits a CLI argument string respecting single and double quotes,
+ * e.g. `--twitch-api-header "Authorization=OAuth xyz"` ->
+ * `["--twitch-api-header", "Authorization=OAuth xyz"]`.
+ */
+export function parseShellArgs(input: string): string[] {
+  const args: string[] = [];
+  let current = "";
+  let quote: '"' | "'" | null = null;
+  let hasToken = false;
+
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i];
+    if (quote) {
+      if (ch === "\\" && quote === '"' && i + 1 < input.length) {
+        const next = input[i + 1];
+        if (next === '"' || next === "\\") {
+          current += next;
+          i += 1;
+          continue;
+        }
+      }
+      if (ch === quote) {
+        quote = null;
+      } else {
+        current += ch;
+      }
+      hasToken = true;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      hasToken = true;
+    } else if (/\s/.test(ch)) {
+      if (hasToken) {
+        args.push(current);
+        current = "";
+        hasToken = false;
+      }
+    } else {
+      current += ch;
+      hasToken = true;
+    }
+  }
+  if (hasToken) {
+    args.push(current);
+  }
+  return args;
+}
+
+/** Formats CLI arguments back into a single editable line, quoting args with whitespace. */
+export function formatShellArgs(args: readonly string[]): string {
+  return args
+    .map((arg) => {
+      if (!arg) return '""';
+      if (/[\s"']/.test(arg)) {
+        return `"${arg.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+      }
+      return arg;
+    })
+    .join(" ");
+}

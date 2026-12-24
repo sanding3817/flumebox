@@ -2087,6 +2087,7 @@ async fn test_custom_cli_end_to_end_streaming_archive_and_postprocess() {
         schema_version: 1,
         id: "custom_site".to_string(),
         name: "CustomSite".to_string(),
+        description: None,
         enabled: true,
         match_patterns: vec![r"^https?://custom\.local/.*".to_string()],
         routing: SiteRouting {
@@ -2248,6 +2249,7 @@ fn test_streamlink_metadata_folders_extra_args_and_live_normalization() {
         schema_version: 1,
         id: "chzzk".to_string(),
         name: "CHZZK (치지직)".to_string(),
+        description: None,
         enabled: true,
         match_patterns: vec![r"^https?://(www\.|m\.)?chzzk\.naver\.com/.*".to_string()],
         routing: SiteRouting {
@@ -2732,6 +2734,7 @@ fn test_streamlink_gallerydl_collision_guard_and_auto_switch() {
         schema_version: 1,
         id: "chzzk".to_string(),
         name: "CHZZK".to_string(),
+        description: None,
         enabled: true,
         match_patterns: vec![r"^https?://(www\.|m\.)?chzzk\.naver\.com/.*".to_string()],
         routing: SiteRouting {
