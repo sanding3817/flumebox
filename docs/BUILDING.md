@@ -33,7 +33,7 @@ cargo build --release --workspace
 ```
 
 Outputs:
-- `target\release\media-crawler-gui.exe` — Desktop GUI
+- `target\release\flumebox.exe` — Desktop GUI
 - `target\release\media-crawler-cli.exe` — Headless CLI
 - `target\release\media-crawler-mcp.exe` — MCP stdio server
 
@@ -83,6 +83,15 @@ media-crawler-mcp.exe --app-data .\app_data
 ```
 
 When the desktop GUI is running, CLI and MCP requests automatically route through the authenticated local HTTP RPC server (`127.0.0.1:18765` by default) so new jobs appear live in the GUI; otherwise they fall back seamlessly to headless SQLite WAL execution.
+
+---
+
+## Custom Plugins & Local RPC Automation (`examples/`) *(Experimental · Not Tested)*
+
+Developers looking to add custom extractors or automate Flumebox from Python can start from the reference scripts in [`examples/`](../examples):
+
+- **Custom CLI Extractor (`custom_cli` v1 protocol):** [`examples/custom_extractor_sample.py`](../examples/custom_extractor_sample.py) — Reads a JSON request from `stdin`, extracts media URLs + HTTP headers (`Referer`, `User-Agent`), and outputs `CustomCliOutput` JSON to `stdout` (logs to `stderr` only). You can also drop standalone `gallery-dl` Python extractors into `app_data/extractors/*.py`.
+- **Local HTTP RPC Client:** [`examples/downloader_client.py`](../examples/downloader_client.py) — Sample Python client communicating with the desktop app's authenticated local HTTP RPC server.
 
 ---
 

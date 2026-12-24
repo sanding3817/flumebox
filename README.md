@@ -25,13 +25,10 @@
 ## What Flumebox Can Do
 
 - **Just paste a link** — Works with videos, photo galleries, playlists, and live streams. Flumebox automatically picks the best tool (`yt-dlp`, `gallery-dl`, `streamlink`, or your custom plugin) for each site.
-- **Original quality by default** — Saves media in its original video and audio quality without re-encoding. Live recordings are cleaned up automatically so playback starts cleanly from `00:00:00`.
 - **Live auto-recording & scheduled sync** — Watch your favorite live channels to record automatically when they go online, or check accounts/channels daily or weekly to grab only new posts.
-- **No duplicates & safe history cleanup** — Remembers what you already downloaded so you never save the same file twice. Browse and clean past records or duplicate lists per site without accidentally deleting your saved files.
 - **Quiet background mode** — Closing the window sends Flumebox to the system tray using minimal memory, while your schedules and browser extension keep working.
 - **Browser extension (Chrome · Edge · Firefox)** — Send the page, account, or video stream you are viewing straight to Flumebox in one click.
-- **5 built-in languages & private cookies** — Switch instantly between English, Korean, Japanese, Simplified Chinese, and Traditional Chinese. Login cookies stay local on your PC and are never printed in logs.
-- **Add any site yourself (even with AI)** — Create a site profile in Settings for any site supported by `yt-dlp`, `gallery-dl`, or `streamlink` (recommended), or try a custom Python / generic extractor *(Experimental · Not Tested)* for unsupported sites.
+- **Add any site yourself** — Create a site profile in Settings for any site supported by `yt-dlp`, `gallery-dl`, or `streamlink` (recommended), or try a custom Python / generic extractor *(Experimental · Not Tested)* for unsupported sites.
 - **Fast & lightweight Rust core** — Built on a pure Rust core for snappy performance and low memory usage, with optional CLI and MCP *(Experimental · Not Tested)* automation for power users.
 
 ---
@@ -40,7 +37,7 @@
 
 ### 1. Download & Launch
 1. Download the latest portable ZIP from the **Releases** page *(or [build from source](docs/BUILDING.md) while testing)*.
-2. Unzip it to any folder and run **`media-crawler-gui.exe`**.
+2. Unzip it to any folder and run **`flumebox.exe`**.
 
 ### 2. Install Download Tools (First Launch Only)
 External tools are downloaded directly from their official sources so licenses stay clean:
@@ -50,10 +47,10 @@ External tools are downloaded directly from their official sources so licenses s
 | Tool | What it's for | Recommended |
 | --- | --- | :---: |
 | `yt-dlp` | Videos, playlists, and audio from YouTube & 1,000+ sites | Yes |
-| `gallery-dl` | Images, photo sets, and social media galleries | Yes |
+| `gallery-dl` | Images, videos, photo sets, and social media galleries | Yes |
 | `ffmpeg` & `ffprobe` | Merging video/audio streams and fixing live recordings | Yes |
+| `deno` | Prevents `yt-dlp` failures from bot detection & JS challenges | Yes |
 | `streamlink` | Recording live broadcasts | Optional |
-| `deno` | Helper runtime for certain video sites | Optional |
 
 ### 3. Start Downloading
 - **Single link:** Paste a URL into the top bar and press **Enter** (or drag & drop a link anywhere onto the window).

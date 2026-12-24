@@ -33,7 +33,7 @@ cargo build --release --workspace
 ```
 
 산출물:
-- `target\release\media-crawler-gui.exe` — 데스크톱 GUI
+- `target\release\flumebox.exe` — 데스크톱 GUI
 - `target\release\media-crawler-cli.exe` — 헤드리스 CLI
 - `target\release\media-crawler-mcp.exe` — MCP stdio 서버
 
@@ -83,6 +83,15 @@ media-crawler-mcp.exe --app-data .\app_data
 ```
 
 데스크톱 GUI가 실행 중이면 CLI·MCP 요청은 인증된 로컬 HTTP RPC 서버(기본 `127.0.0.1:18765`)를 통해 데스크톱 UI로 실시간 전달되며, 그렇지 않으면 헤드리스 SQLite WAL 모드로 자동 폴백합니다.
+
+---
+
+## 커스텀 플러그인 & 로컬 RPC 연동 예제 (`examples/`) *(실험적 기능 · 미검증)*
+
+직접 커스텀 추출기를 작성하거나 Python으로 Flumebox를 제어하려는 개발자는 [`examples/`](../examples) 폴더의 예제 코드를 참고하세요.
+
+- **커스텀 CLI 추출기 (`custom_cli` v1 규격):** [`examples/custom_extractor_sample.py`](../examples/custom_extractor_sample.py) — `stdin`으로 JSON 요청을 받아 미디어 직링크와 HTTP 헤더(`Referer`, `User-Agent`)를 추출하고 `stdout`으로 `CustomCliOutput` JSON을 출력하는 템플릿입니다(로그는 반드시 `stderr` 사용). `gallery-dl`용 커스텀 `.py` 추출기는 `app_data/extractors/*.py`에 넣으면 자동 로드됩니다.
+- **로컬 HTTP RPC 클라이언트:** [`examples/downloader_client.py`](../examples/downloader_client.py) — 실행 중인 Flumebox의 인증된 로컬 HTTP RPC 서버와 통신하는 Python 샘플입니다.
 
 ---
 
