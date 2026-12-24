@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Flumebox"
+  },
+  "extDesc": {
+    "message": "現在のページ・アカウント、検出されたメディアストリーム (m3u8/mpd/mp4)、Cookie をローカル HTTP RPC 経由で Flumebox に送信します。"
+  }
+}

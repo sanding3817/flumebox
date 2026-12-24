@@ -77,7 +77,7 @@ async function main() {
 
   // 5. Assemble dist/firefox/ reusing the exact compiled assets + Firefox MV3 manifest
   mkdirSync(firefoxDir, { recursive: true });
-  for (const item of ["popup.html", "assets", "background.js", "content.js", "icons"]) {
+  for (const item of ["popup.html", "assets", "background.js", "content.js", "icons", "_locales"]) {
     cpSync(resolve(chromiumDir, item), resolve(firefoxDir, item), { recursive: true });
   }
   cpSync(resolve(root, "public/manifest.firefox.json"), resolve(firefoxDir, "manifest.json"));

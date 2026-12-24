@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -12,25 +12,29 @@
     <header class="pop-header">
       <div class="brand-group">
         <span class="brand-title">Flumebox</span>
-        <span class="conn-badge offline" id="conn-badge">🔴 앱 미실행</span>
+        <span class="conn-badge offline" id="conn-badge" data-i18n="conn.offline">🔴 App Offline</span>
       </div>
-      <button type="button" class="icon-btn" id="btn-toggle-settings" title="RPC 연결 설정">⚙</button>
+      <button type="button" class="icon-btn" id="btn-toggle-settings" title="RPC Connection Settings" data-i18n-title="header.settings_title">⚙</button>
     </header>
 
     <!-- Collapsible RPC Settings Panel -->
     <section class="settings-panel hidden" id="settings-panel">
-      <div class="settings-title">로컬 HTTP RPC 연결 설정</div>
+      <div class="settings-title" data-i18n="settings.title">Local HTTP RPC Settings</div>
       <label class="field">
-        <span>RPC 주소</span>
+        <span data-i18n="settings.language">Language</span>
+        <select id="cfg-lang"></select>
+      </label>
+      <label class="field">
+        <span data-i18n="settings.rpc_url">RPC URL</span>
         <input type="text" id="cfg-rpc-url" class="mono" placeholder="http://127.0.0.1:18765" />
       </label>
       <label class="field">
-        <span>인증 토큰 (Bearer)</span>
-        <input type="password" id="cfg-rpc-token" class="mono" placeholder="앱 설정 > Tools에서 복사" />
+        <span data-i18n="settings.rpc_token">Auth Token (Bearer)</span>
+        <input type="password" id="cfg-rpc-token" class="mono" placeholder="Copy from App Settings > Tools" data-i18n-ph="settings.token_ph" />
       </label>
       <div class="settings-actions">
-        <button type="button" class="btn-subtle btn-sm" id="btn-paste-pairing">연동 정보 붙여넣기</button>
-        <button type="button" class="btn-primary btn-sm" id="btn-save-cfg">저장 및 테스트</button>
+        <button type="button" class="btn-subtle btn-sm" id="btn-paste-pairing" data-i18n="settings.paste_pairing">Paste Pairing Info</button>
+        <button type="button" class="btn-primary btn-sm" id="btn-save-cfg" data-i18n="settings.save_test">Save &amp; Test</button>
       </div>
       <div class="cfg-feedback" id="cfg-feedback"></div>
     </section>
@@ -38,47 +42,47 @@
     <!-- Section 1: Current Page & Detected Account -->
     <section class="card">
       <div class="page-info">
-        <div class="page-title" id="page-title">현재 탭 정보를 불러오는 중...</div>
+        <div class="page-title" id="page-title" data-i18n="page.loading">Loading active tab...</div>
         <div class="page-url mono" id="page-url">-</div>
       </div>
 
       <div class="action-row">
-        <select id="sel-quality" class="quality-select" title="영상 화질 선택">
-          <option value="inherit">기본값</option>
-          <option value="best">최고</option>
-          <option value="p1080">1080p</option>
-          <option value="p720">720p</option>
-          <option value="audio_only">음원만</option>
+        <select id="sel-quality" class="quality-select" title="Select video quality" data-i18n-title="quality.title">
+          <option value="inherit" data-i18n="quality.inherit">Default</option>
+          <option value="best" data-i18n="quality.best">Best</option>
+          <option value="p1080" data-i18n="quality.p1080">1080p</option>
+          <option value="p720" data-i18n="quality.p720">720p</option>
+          <option value="audio_only" data-i18n="quality.audio_only">Audio Only</option>
         </select>
-        <button type="button" class="btn-primary flex-1" id="btn-dl-page">현재 페이지 받기</button>
+        <button type="button" class="btn-primary flex-1" id="btn-dl-page" data-i18n="btn.download_page">Download Page</button>
       </div>
 
       <!-- Highlighted Detected Account Card -->
       <div class="account-card hidden" id="account-card">
         <div class="account-head">
-          <span class="account-label" id="account-label">👤 감지된 계정</span>
+          <span class="account-label" id="account-label" data-i18n="account.detected">👤 Detected Account</span>
           <span class="site-pill" id="account-site">-</span>
         </div>
         <div class="account-url mono" id="account-url">-</div>
         <div class="action-row">
-          <select id="sel-account-range" class="range-select" title="계정 수집 범위 제한">
-            <option value="50">최근 50개</option>
-            <option value="30">최근 30개</option>
-            <option value="100">최근 100개</option>
-            <option value="0">전체</option>
-            <option value="custom">직접 입력</option>
+          <select id="sel-account-range" class="range-select" title="Limit items from account" data-i18n-title="account.range_title">
+            <option value="50" data-i18n="account.range_50">Last 50</option>
+            <option value="30" data-i18n="account.range_30">Last 30</option>
+            <option value="100" data-i18n="account.range_100">Last 100</option>
+            <option value="0" data-i18n="account.range_0">All</option>
+            <option value="custom" data-i18n="account.range_custom">Custom</option>
           </select>
-          <input type="number" id="input-account-range" class="range-input hidden" min="1" placeholder="개수" value="50" />
-          <button type="button" class="btn-accent flex-1" id="btn-dl-account">이 계정 받기</button>
+          <input type="number" id="input-account-range" class="range-input hidden" min="1" placeholder="Count" data-i18n-ph="account.range_ph" value="50" />
+          <button type="button" class="btn-accent flex-1" id="btn-dl-account" data-i18n="btn.download_account">Download Account</button>
         </div>
       </div>
 
       <div class="cookie-bar">
         <label class="toggle-check">
           <input type="checkbox" id="chk-send-cookies" checked />
-          <span>현재 사이트 쿠키 함께 전송</span>
+          <span data-i18n="cookies.send_with">Send site cookies</span>
         </label>
-        <button type="button" class="btn-subtle btn-xs" id="btn-sync-cookies">쿠키만 동기화</button>
+        <button type="button" class="btn-subtle btn-xs" id="btn-sync-cookies" data-i18n="cookies.sync_only">Sync Cookies</button>
       </div>
     </section>
 
@@ -86,19 +90,19 @@
     <section class="card streams-card">
       <div class="section-head">
         <div class="section-title">
-          <span>감지된 미디어 스트림</span>
+          <span data-i18n="streams.title">Detected Media Streams</span>
           <span class="count-pill" id="stream-count">0</span>
         </div>
-        <button type="button" class="btn-subtle btn-xs" id="btn-clear-streams">비우기</button>
+        <button type="button" class="btn-subtle btn-xs" id="btn-clear-streams" data-i18n="streams.clear">Clear</button>
       </div>
       <div class="stream-list" id="stream-list">
-        <div class="stream-empty">아직 감지된 .m3u8 / .mpd / .mp4 스트림이 없습니다.</div>
+        <div class="stream-empty" data-i18n="streams.empty">No .m3u8 / .mpd / .mp4 streams detected yet.</div>
       </div>
     </section>
 
     <!-- Bottom Mini Toast Status -->
     <footer class="toast-bar" id="toast-bar">
-      <span id="toast-text">준비됨</span>
+      <span id="toast-text" data-i18n="toast.ready">Ready</span>
     </footer>
   </div>
 

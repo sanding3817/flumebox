@@ -1,3 +1,11 @@
+import {
+  EXT_LANGUAGE_OPTIONS,
+  extT,
+  resolveExtLanguage,
+  type ExtI18nKey,
+  type ExtLanguageSetting,
+  type ResolvedExtLanguage,
+} from "../shared/i18n";
 import type {
   ActionResult,
   ExtensionMessage,
@@ -9,6 +17,7 @@ import { checkHealth } from "../shared/rpc_client";
 import { loadSettings, saveSettings, setCookieAutoSyncForSite } from "../shared/storage";
 
 let currentState: TabStateResponse | null = null;
+let currentLang: ResolvedExtLanguage = resolveExtLanguage("auto");
 
 function el<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -27,6 +36,34 @@ function sendMsg<T>(msg: ExtensionMessage): Promise<T> {
   });
 }
 
+function applyStaticTranslations(lang: ResolvedExtLanguage): void {
+  currentLang = lang;
+  document.documentElement.lang = lang;
+
+  document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((node) => {
+    const key = node.dataset.i18n as ExtI18nKey | undefined;
+    if (key) {
+      node.textContent = extT(lang, key);
+    }
+  });
+  document.querySelectorAll<HTMLElement>("[data-i18n-title]").forEach((node) => {
+    const key = node.dataset.i18nTitle as ExtI18nKey | undefined;
+    if (key) {
+      node.title = extT(lang, key);
+    }
+  });
+  document.querySelectorAll<HTMLInputElement>("[data-i18n-ph]").forEach((node) => {
+    const key = node.dataset.i18nPh as ExtI18nKey | undefined;
+    if (key) {
+      node.placeholder = extT(lang, key);
+    }
+  });
+
+  if (currentState) {
+    renderTabState(currentState);
+  }
+}
+
 function setToast(text: string, tone: "normal" | "ok" | "err" = "normal"): void {
   const bar = el<HTMLElement>("toast-bar");
   const label = el<HTMLElement>("toast-text");
@@ -43,10 +80,12 @@ function setCfgFeedback(text: string, ok = true): void {
 function updateConnectionBadge(connected: boolean, appVersion?: string): void {
   const badge = el<HTMLElement>("conn-badge");
   if (connected) {
-    badge.textContent = appVersion ? `🟢 연결됨 (v${appVersion})` : "🟢 연결됨";
+    badge.textContent = appVersion
+      ? extT(currentLang, "conn.online_ver", { ver: appVersion })
+      : extT(currentLang, "conn.online");
     badge.className = "conn-badge online";
   } else {
-    badge.textContent = "🔴 앱 미실행";
+    badge.textContent = extT(currentLang, "conn.offline");
     badge.className = "conn-badge offline";
   }
 }
@@ -72,7 +111,7 @@ function renderStreams(streams: SniffedStream[]): void {
   if (!streams.length) {
     const empty = document.createElement("div");
     empty.className = "stream-empty";
-    empty.textContent = "아직 감지된 .m3u8 / .mpd / .mp4 스트림이 없습니다.";
+    empty.textContent = extT(currentLang, "streams.empty");
     listEl.replaceChildren(empty);
     return;
   }
@@ -100,7 +139,7 @@ function renderStreams(streams: SniffedStream[]): void {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "btn-subtle btn-xs";
-    btn.textContent = "받기";
+    btn.textContent = extT(currentLang, "streams.get");
     btn.addEventListener("click", async () => {
       btn.disabled = true;
       try {
@@ -112,7 +151,7 @@ function renderStreams(streams: SniffedStream[]): void {
         });
         setToast(res.message, res.ok ? "ok" : "err");
       } catch (err) {
-        setToast(`전송 실패: ${String(err)}`, "err");
+        setToast(extT(currentLang, "toast.send_err", { err: String(err) }), "err");
       } finally {
         btn.disabled = false;
       }
@@ -127,7 +166,8 @@ function renderStreams(streams: SniffedStream[]): void {
 function renderTabState(state: TabStateResponse): void {
   currentState = state;
   updateConnectionBadge(state.connected, state.appVersion);
-  el<HTMLElement>("page-title").textContent = state.tabTitle || "(제목 없음)";
+  el<HTMLElement>("page-title").textContent =
+    state.tabTitle || extT(currentLang, "page.untitled");
   el<HTMLElement>("page-url").textContent = state.tabUrl || "-";
   el<HTMLElement>("page-url").title = state.tabUrl || "";
   el<HTMLInputElement>("chk-send-cookies").checked = state.cookieAutoSync;
@@ -139,7 +179,11 @@ function renderTabState(state: TabStateResponse): void {
   const acctCard = el<HTMLElement>("account-card");
   if (state.detectedAccount) {
     acctCard.classList.remove("hidden");
-    el<HTMLElement>("account-label").textContent = `👤 감지된 계정: ${state.detectedAccount.displayName}`;
+    el<HTMLElement>("account-label").textContent = extT(
+      currentLang,
+      "account.detected_name",
+      { name: state.detectedAccount.displayName }
+    );
     el<HTMLElement>("account-site").textContent = state.detectedAccount.site;
     el<HTMLElement>("account-url").textContent = state.detectedAccount.url;
   } else {
@@ -149,8 +193,24 @@ function renderTabState(state: TabStateResponse): void {
   renderStreams(state.streams);
 }
 
+function populateLanguageSelect(selected: ExtLanguageSetting): void {
+  const sel = el<HTMLSelectElement>("cfg-lang");
+  sel.replaceChildren(
+    ...EXT_LANGUAGE_OPTIONS.map((opt) => {
+      const o = document.createElement("option");
+      o.value = opt.value;
+      o.textContent = opt.label;
+      return o;
+    })
+  );
+  sel.value = selected;
+}
+
 async function init(): Promise<void> {
   const settings = await loadSettings();
+  populateLanguageSelect(settings.language);
+  applyStaticTranslations(resolveExtLanguage(settings.language));
+
   el<HTMLInputElement>("cfg-rpc-url").value = settings.rpcUrl;
   el<HTMLInputElement>("cfg-rpc-token").value = settings.rpcToken;
   el<HTMLSelectElement>("sel-quality").value = settings.defaultQuality;
@@ -166,19 +226,25 @@ async function init(): Promise<void> {
 
   if (!settings.rpcToken) {
     el<HTMLElement>("settings-panel").classList.remove("hidden");
-    setCfgFeedback("앱 설정 > Tools의 [연동 정보 복사] 후 붙여넣으세요.", false);
+    setCfgFeedback(extT(currentLang, "settings.need_pairing"), false);
   }
 
   try {
     const tabState = await sendMsg<TabStateResponse>({ type: "GET_TAB_STATE" });
     renderTabState(tabState);
   } catch (err) {
-    setToast(`초기화 실패: ${String(err)}`, "err");
+    setToast(extT(currentLang, "toast.init_err", { err: String(err) }), "err");
   }
 }
 
 el<HTMLButtonElement>("btn-toggle-settings").addEventListener("click", () => {
   el<HTMLElement>("settings-panel").classList.toggle("hidden");
+});
+
+el<HTMLSelectElement>("cfg-lang").addEventListener("change", () => {
+  const next = el<HTMLSelectElement>("cfg-lang").value as ExtLanguageSetting;
+  void saveSettings({ language: next });
+  applyStaticTranslations(resolveExtLanguage(next));
 });
 
 function applyPairingJson(text: string): boolean {
@@ -187,7 +253,7 @@ function applyPairingJson(text: string): boolean {
     if (!parsed.url || !parsed.token) return false;
     el<HTMLInputElement>("cfg-rpc-url").value = parsed.url;
     el<HTMLInputElement>("cfg-rpc-token").value = parsed.token;
-    setCfgFeedback("연동 정보를 불러왔습니다. [저장 및 테스트]를 누르세요.", true);
+    setCfgFeedback(extT(currentLang, "settings.pairing_loaded"), true);
     return true;
   } catch {
     return false;
@@ -198,10 +264,10 @@ el<HTMLButtonElement>("btn-paste-pairing").addEventListener("click", async () =>
   try {
     const text = (await navigator.clipboard.readText()).trim();
     if (!applyPairingJson(text)) {
-      setCfgFeedback("올바른 연동 정보 JSON(url, token)이 아닙니다.", false);
+      setCfgFeedback(extT(currentLang, "settings.pairing_invalid"), false);
     }
   } catch {
-    setCfgFeedback("클립보드에서 연동 JSON을 읽지 못했습니다.", false);
+    setCfgFeedback(extT(currentLang, "settings.clipboard_err"), false);
   }
 });
 
@@ -222,11 +288,11 @@ el<HTMLButtonElement>("btn-save-cfg").addEventListener("click", async () => {
   const health = await checkHealth({ rpcUrl, rpcToken });
   updateConnectionBadge(health.ok, health.appVersion);
   if (health.ok) {
-    setCfgFeedback("연결 성공!", true);
-    setToast("다운로더 앱과 연결되었습니다.", "ok");
+    setCfgFeedback(extT(currentLang, "settings.connected_ok"), true);
+    setToast(extT(currentLang, "settings.connected_toast"), "ok");
     el<HTMLElement>("settings-panel").classList.add("hidden");
   } else {
-    setCfgFeedback(health.error || "연결 실패", false);
+    setCfgFeedback(health.error || extT(currentLang, "settings.connect_fail"), false);
   }
 });
 
@@ -268,7 +334,7 @@ el<HTMLButtonElement>("btn-dl-page").addEventListener("click", async () => {
     });
     setToast(res.message, res.ok ? "ok" : "err");
   } catch (err) {
-    setToast(`요청 실패: ${String(err)}`, "err");
+    setToast(extT(currentLang, "toast.req_err", { err: String(err) }), "err");
   } finally {
     btn.disabled = false;
   }
@@ -290,7 +356,7 @@ el<HTMLButtonElement>("btn-dl-account").addEventListener("click", async () => {
     });
     setToast(res.message, res.ok ? "ok" : "err");
   } catch (err) {
-    setToast(`요청 실패: ${String(err)}`, "err");
+    setToast(extT(currentLang, "toast.req_err", { err: String(err) }), "err");
   } finally {
     btn.disabled = false;
   }
@@ -307,7 +373,7 @@ el<HTMLButtonElement>("btn-sync-cookies").addEventListener("click", async () => 
     });
     setToast(res.message, res.ok ? "ok" : "err");
   } catch (err) {
-    setToast(`동기화 실패: ${String(err)}`, "err");
+    setToast(extT(currentLang, "toast.sync_err", { err: String(err) }), "err");
   } finally {
     btn.disabled = false;
   }
@@ -317,7 +383,7 @@ el<HTMLButtonElement>("btn-clear-streams").addEventListener("click", async () =>
   if (currentState?.tabId == null) return;
   await sendMsg({ type: "CLEAR_STREAMS", tabId: currentState.tabId });
   renderStreams([]);
-  setToast("스트림 목록을 비웠습니다.");
+  setToast(extT(currentLang, "streams.cleared"));
 });
 
 void init();

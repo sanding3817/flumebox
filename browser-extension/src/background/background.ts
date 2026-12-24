@@ -1,5 +1,6 @@
 import { detectAccountFromUrl } from "../shared/account_detector";
 import { extractNetscapeCookiesForUrl } from "../shared/cookies";
+import { extT, resolveExtLanguage } from "../shared/i18n";
 import type {
   ActionResult,
   DetectedAccount,
@@ -25,33 +26,45 @@ const CTX_ACCOUNT = "cmd_dl_account";
 const CTX_LINK = "cmd_dl_link";
 const CTX_MEDIA = "cmd_dl_media";
 
+async function getExtLang() {
+  const settings = await loadSettings();
+  return resolveExtLanguage(settings.language);
+}
+
 function registerContextMenus(): void {
-  chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({
-      id: CTX_PAGE,
-      title: "현재 페이지 다운로드",
-      contexts: ["page"],
-    });
-    chrome.contextMenus.create({
-      id: CTX_ACCOUNT,
-      title: "이 페이지 계정/채널 다운로드",
-      contexts: ["page"],
-    });
-    chrome.contextMenus.create({
-      id: CTX_LINK,
-      title: "이 링크 다운로드",
-      contexts: ["link"],
-    });
-    chrome.contextMenus.create({
-      id: CTX_MEDIA,
-      title: "이 미디어 다운로드",
-      contexts: ["image", "video", "audio"],
+  void getExtLang().then((lang) => {
+    chrome.contextMenus.removeAll(() => {
+      chrome.contextMenus.create({
+        id: CTX_PAGE,
+        title: extT(lang, "ctx.page"),
+        contexts: ["page"],
+      });
+      chrome.contextMenus.create({
+        id: CTX_ACCOUNT,
+        title: extT(lang, "ctx.account"),
+        contexts: ["page"],
+      });
+      chrome.contextMenus.create({
+        id: CTX_LINK,
+        title: extT(lang, "ctx.link"),
+        contexts: ["link"],
+      });
+      chrome.contextMenus.create({
+        id: CTX_MEDIA,
+        title: extT(lang, "ctx.media"),
+        contexts: ["image", "video", "audio"],
+      });
     });
   });
 }
 
 chrome.runtime.onInstalled.addListener(registerContextMenus);
 chrome.runtime.onStartup.addListener(registerContextMenus);
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.cmd_ext_settings_v1) {
+    registerContextMenus();
+  }
+});
 
 // ── IDM-Style Media Stream Sniffer ─────────────────────────────────────────
 const onBeforeSendHeadersHandler = (
@@ -160,6 +173,7 @@ async function handleEnqueuePage(
   referer?: string,
   userAgent?: string
 ): Promise<ActionResult> {
+  const lang = await getExtLang();
   const { cookieProfileId, cookieCount } = await syncCookiesIfRequested(url, sendCookies);
   const enq = await enqueueDownload({
     url,
@@ -169,13 +183,17 @@ async function handleEnqueuePage(
     user_agent: userAgent || null,
   });
   const first = enq.jobs[0];
-  const cookieNote = cookieCount > 0 ? ` · 쿠키 ${cookieCount}개` : "";
+  const cookieNote =
+    cookieCount > 0 ? extT(lang, "msg.cookie_note", { count: cookieCount }) : "";
   return {
     ok: true,
     jobId: enq.job_id,
     engine: first?.engine,
     cookieCount,
-    message: `큐에 등록됨: ${first?.engine || "auto"}${cookieNote}`,
+    message: extT(lang, "msg.queued_page", {
+      engine: first?.engine || "auto",
+      cookie: cookieNote,
+    }),
   };
 }
 
@@ -186,6 +204,7 @@ async function handleEnqueueAccount(
   maxItems: number | null,
   sendCookies: boolean
 ): Promise<ActionResult> {
+  const lang = await getExtLang();
   const { cookieProfileId, cookieCount } = await syncCookiesIfRequested(accountUrl, sendCookies);
   const enq = await enqueueDownload({
     url: accountUrl,
@@ -194,14 +213,20 @@ async function handleEnqueueAccount(
     cookie_profile_id: cookieProfileId ?? null,
   });
   const first = enq.jobs[0];
-  const limitNote = maxItems && maxItems > 0 ? ` (최대 ${maxItems}개)` : "";
-  const cookieNote = cookieCount > 0 ? ` · 쿠키 ${cookieCount}개` : "";
+  const limitNote =
+    maxItems && maxItems > 0 ? extT(lang, "msg.limit_note", { count: maxItems }) : "";
+  const cookieNote =
+    cookieCount > 0 ? extT(lang, "msg.cookie_note", { count: cookieCount }) : "";
   return {
     ok: true,
     jobId: enq.job_id,
     engine: first?.engine,
     cookieCount,
-    message: `계정 등록됨: ${displayName}${limitNote}${cookieNote}`,
+    message: extT(lang, "msg.queued_account", {
+      name: displayName,
+      limit: limitNote,
+      cookie: cookieNote,
+    }),
   };
 }
 
@@ -210,6 +235,7 @@ async function handleEnqueueStream(
   quality: QualityPreset,
   sendCookies: boolean
 ): Promise<ActionResult> {
+  const lang = await getExtLang();
   const cookieTarget = stream.referer || stream.url;
   const { cookieProfileId, cookieCount } = await syncCookiesIfRequested(cookieTarget, sendCookies);
   const enq = await enqueueDownload({
@@ -220,13 +246,17 @@ async function handleEnqueueStream(
     user_agent: stream.userAgent || null,
     cookie_profile_id: cookieProfileId ?? null,
   });
-  const cookieNote = cookieCount > 0 ? ` · 쿠키 ${cookieCount}개` : "";
+  const cookieNote =
+    cookieCount > 0 ? extT(lang, "msg.cookie_note", { count: cookieCount }) : "";
   return {
     ok: true,
     jobId: enq.job_id,
     engine: "yt-dlp",
     cookieCount,
-    message: `스트림 등록됨: ${stream.filename}${cookieNote}`,
+    message: extT(lang, "msg.queued_stream", {
+      file: stream.filename,
+      cookie: cookieNote,
+    }),
   };
 }
 
@@ -334,11 +364,12 @@ chrome.runtime.onMessage.addListener((msg: ExtensionMessage, _sender, sendRespon
           return;
         }
         case "SYNC_COOKIES_ONLY": {
+          const lang = await getExtLang();
           const extracted = await extractNetscapeCookiesForUrl(msg.url);
           if (extracted.cookieCount === 0) {
             sendResponse({
               ok: false,
-              message: "이 사이트에서 추출할 쿠키가 없습니다.",
+              message: extT(lang, "msg.no_cookies"),
             } satisfies ActionResult);
             return;
           }
@@ -350,7 +381,10 @@ chrome.runtime.onMessage.addListener((msg: ExtensionMessage, _sender, sendRespon
           sendResponse({
             ok: true,
             cookieCount: synced.cookie_summary.cookie_count,
-            message: `쿠키 동기화 완료: ${synced.cookie_profile_id} (${synced.cookie_summary.cookie_count}개)`,
+            message: extT(lang, "msg.cookies_synced", {
+              id: synced.cookie_profile_id,
+              count: synced.cookie_summary.cookie_count,
+            }),
           } satisfies ActionResult);
           return;
         }

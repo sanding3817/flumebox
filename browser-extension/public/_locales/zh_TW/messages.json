@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Flumebox"
+  },
+  "extDesc": {
+    "message": "透過本機 HTTP RPC 將目前頁面、帳號頻道、偵測到的媒體串流 (m3u8/mpd/mp4) 及 Cookie 傳送至 Flumebox。"
+  }
+}

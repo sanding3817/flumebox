@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Flumebox"
+  },
+  "extDesc": {
+    "message": "Send the active page, channel/account, detected media streams (m3u8/mpd/mp4), and optional cookies to Flumebox over local HTTP RPC."
+  }
+}

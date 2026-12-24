@@ -1,3 +1,4 @@
+import { extT, resolveExtLanguage } from "./i18n";
 import {
   PROTOCOL_VERSION,
   type EnqueueDownloadRequest,
@@ -38,10 +39,11 @@ export async function checkHealth(override?: {
   rpcToken?: string;
 }): Promise<{ ok: boolean; appVersion?: string; error?: string }> {
   const settings = await loadSettings();
+  const lang = resolveExtLanguage(settings.language);
   const baseUrl = normalizeBaseUrl(override?.rpcUrl ?? settings.rpcUrl);
   const token = (override?.rpcToken ?? settings.rpcToken).trim();
   if (!token) {
-    return { ok: false, error: "인증 토큰 미입력 (앱 설정 > Tools에서 복사)" };
+    return { ok: false, error: extT(lang, "rpc.no_token_short") };
   }
   try {
     const resp = await fetchWithTimeout(
@@ -53,7 +55,7 @@ export async function checkHealth(override?: {
       2500
     );
     if (resp.status === 401) {
-      return { ok: false, error: "인증 토큰 불일치 (401)" };
+      return { ok: false, error: extT(lang, "rpc.token_401") };
     }
     if (!resp.ok) {
       return { ok: false, error: `HTTP ${resp.status}` };
@@ -61,7 +63,7 @@ export async function checkHealth(override?: {
     const body = (await resp.json()) as HealthResponse;
     return { ok: body.status === "ok", appVersion: body.app_version };
   } catch {
-    return { ok: false, error: "앱 미실행 또는 연결 불가" };
+    return { ok: false, error: extT(lang, "rpc.offline") };
   }
 }
 
@@ -70,10 +72,11 @@ export async function callRpc<T>(
   params: Record<string, unknown> | object
 ): Promise<T> {
   const settings = await loadSettings();
+  const lang = resolveExtLanguage(settings.language);
   const baseUrl = normalizeBaseUrl(settings.rpcUrl);
   const token = settings.rpcToken.trim();
   if (!token) {
-    throw new Error("인증 토큰이 설정되지 않았습니다. 앱 설정 > Tools에서 연동 정보를 복사해 붙여넣으세요.");
+    throw new Error(extT(lang, "rpc.no_token_full"));
   }
 
   const req: RpcRequest = {
@@ -97,10 +100,10 @@ export async function callRpc<T>(
   );
 
   if (resp.status === 401) {
-    throw new Error("인증 실패 (401): RPC 토큰을 다시 확인하세요.");
+    throw new Error(extT(lang, "rpc.auth_fail_401"));
   }
   if (!resp.ok) {
-    throw new Error(`로컬 RPC 오류 (HTTP ${resp.status})`);
+    throw new Error(extT(lang, "rpc.http_err", { status: resp.status }));
   }
   const rpcResp = (await resp.json()) as RpcResponse<T>;
   if (rpcResp.error) {

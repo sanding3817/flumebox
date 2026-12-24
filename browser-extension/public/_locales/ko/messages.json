@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Flumebox"
+  },
+  "extDesc": {
+    "message": "현재 페이지/계정 아카이빙, 미디어 스트림 스니퍼(m3u8/mpd/mp4), 단방향 쿠키 동기화를 로컬 HTTP RPC로 Flumebox와 연동합니다."
+  }
+}

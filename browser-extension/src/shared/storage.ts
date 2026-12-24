@@ -1,8 +1,10 @@
+import type { ExtLanguageSetting } from "./i18n";
 import type { QualityPreset } from "./protocol";
 
 export interface ExtensionSettings {
   rpcUrl: string;
   rpcToken: string;
+  language: ExtLanguageSetting;
   defaultQuality: QualityPreset;
   defaultAccountRange: number;
   siteCookieAutoSync: Record<string, boolean>;
@@ -11,6 +13,7 @@ export interface ExtensionSettings {
 export const DEFAULT_SETTINGS: ExtensionSettings = {
   rpcUrl: "http://127.0.0.1:18765",
   rpcToken: "",
+  language: "auto",
   defaultQuality: "inherit",
   defaultAccountRange: 50,
   siteCookieAutoSync: {},
@@ -30,6 +33,7 @@ export async function loadSettings(): Promise<ExtensionSettings> {
   return {
     rpcUrl: normalizeBaseUrl(stored.rpcUrl || DEFAULT_SETTINGS.rpcUrl),
     rpcToken: (stored.rpcToken || "").trim(),
+    language: stored.language || DEFAULT_SETTINGS.language,
     defaultQuality: stored.defaultQuality || "inherit",
     defaultAccountRange:
       typeof stored.defaultAccountRange === "number" ? stored.defaultAccountRange : 50,
@@ -46,6 +50,7 @@ export async function saveSettings(
       patch.rpcUrl !== undefined ? normalizeBaseUrl(patch.rpcUrl) : current.rpcUrl,
     rpcToken:
       patch.rpcToken !== undefined ? patch.rpcToken.trim() : current.rpcToken,
+    language: patch.language ?? current.language,
     defaultQuality: patch.defaultQuality ?? current.defaultQuality,
     defaultAccountRange:
       patch.defaultAccountRange !== undefined

@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Flumebox"
+  },
+  "extDesc": {
+    "message": "通过本地 HTTP RPC 将当前页面、账号频道、检测到的媒体流 (m3u8/mpd/mp4) 及 Cookie 发送到 Flumebox。"
+  }
+}
