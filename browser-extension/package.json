@@ -1,6 +1,6 @@
 {
   "name": "flumebox-extension",
-  "version": "0.6.0",
+  "version": "0.7.1",
   "private": true,
   "type": "module",
   "description": "Manifest V3 browser extension for Flumebox (local HTTP JSON-RPC)",
