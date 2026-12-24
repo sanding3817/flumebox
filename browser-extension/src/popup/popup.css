@@ -435,6 +435,11 @@ button:disabled {
   white-space: nowrap;
 }
 
+.stream-name.stream-title {
+  font-weight: 500;
+  color: var(--text);
+}
+
 .stream-domain {
   font-size: 10px;
   color: var(--text-dim);

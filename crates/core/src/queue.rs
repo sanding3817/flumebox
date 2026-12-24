@@ -229,7 +229,7 @@ impl JobQueue {
                 routing_source,
                 force_generic,
                 status: JobStatus::Queued,
-                title: None,
+                title: config.title_hint.clone(),
                 thumbnail_url: None,
                 quality_label: Some(config.quality_badge_label(engine)),
                 progress: None,

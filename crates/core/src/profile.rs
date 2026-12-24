@@ -490,6 +490,8 @@ pub struct JobOverrides {
     pub filename_suffix: Option<String>,
     pub max_items: Option<u32>,
     pub date_after: Option<String>,
+    pub title_hint: Option<String>,
+    pub uploader_hint: Option<String>,
     pub ffmpeg_preset: Option<FfmpegPreset>,
     pub custom_ffmpeg_args: Option<Vec<String>>,
 }
@@ -526,6 +528,8 @@ impl From<&EnqueueDownloadRequest> for JobOverrides {
             filename_suffix: req.filename_suffix.clone(),
             max_items: req.max_items,
             date_after: req.date_after.clone(),
+            title_hint: req.title_hint.clone(),
+            uploader_hint: req.uploader_hint.clone(),
             ffmpeg_preset: req.ffmpeg_preset,
             custom_ffmpeg_args: req.custom_ffmpeg_args.clone(),
         }
@@ -587,6 +591,8 @@ pub struct EffectiveJobConfig {
     pub archive_abort_after: Option<u32>,
     pub max_items: Option<u32>,
     pub date_after: Option<String>,
+    pub title_hint: Option<String>,
+    pub uploader_hint: Option<String>,
     pub ffmpeg_preset: FfmpegPreset,
     pub custom_ffmpeg_args: Vec<String>,
     pub binaries: BinaryPaths,
@@ -720,6 +726,18 @@ pub fn merge_config(
     let mut archive_abort_after: Option<u32> = None;
     let mut max_items: Option<u32> = None;
     let mut date_after: Option<String> = None;
+    let title_hint = overrides
+        .title_hint
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let uploader_hint = overrides
+        .uploader_hint
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
     let mut ffmpeg_preset = global.default_ffmpeg_preset;
     let mut custom_ffmpeg_args = global.default_custom_ffmpeg_args.clone();
     let mut site_profile_id = None;
@@ -1094,6 +1112,8 @@ pub fn merge_config(
         archive_abort_after,
         max_items,
         date_after,
+        title_hint,
+        uploader_hint,
         ffmpeg_preset,
         custom_ffmpeg_args,
         binaries: global.binaries.clone(),

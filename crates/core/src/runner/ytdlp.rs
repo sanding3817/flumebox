@@ -91,6 +91,235 @@ pub fn build_format_args(config: &EffectiveJobConfig) -> Vec<String> {
 
 pub struct YtDlpRunner;
 
+/// Generic manifest filenames that collide across unrelated videos under `yt-dlp`'s
+/// `generic` extractor (e.g. every YouTube/CDN HLS URL ending in `index.m3u8` writes
+/// `generic index` to the archive and yields `00000000_index_[index].mp4`).
+const GENERIC_MANIFEST_NAMES: &[&str] = &[
+    "index",
+    "playlist",
+    "master",
+    "manifest",
+    "video",
+    "media",
+    "stream",
+    "prog_index",
+    "chunklist",
+];
+
+fn is_generic_title_token(raw: &str) -> bool {
+    let lower = raw.trim().to_ascii_lowercase();
+    if lower.is_empty() || lower == "na" || lower == "none" {
+        return true;
+    }
+    GENERIC_MANIFEST_NAMES
+        .iter()
+        .any(|name| lower == *name || lower.starts_with("chunklist"))
+}
+
+/// Returns true for direct HLS/DASH manifest URLs whose final path segment is generic
+/// (e.g. `.../index.m3u8`, `.../master.m3u8`, `.../manifest.mpd`, or `googlevideo.com` manifests).
+pub fn is_generic_manifest_url(url_str: &str) -> bool {
+    let Ok(parsed) = url::Url::parse(url_str.trim()) else {
+        return false;
+    };
+    let host = parsed.host_str().unwrap_or("").to_ascii_lowercase();
+    let path = parsed.path().to_ascii_lowercase();
+    let is_manifest_ext = path.ends_with(".m3u8") || path.ends_with(".mpd");
+    if host.ends_with("googlevideo.com") && (path.contains("manifest") || is_manifest_ext) {
+        return true;
+    }
+    if !is_manifest_ext {
+        return false;
+    }
+    let stem = Path::new(&path)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("");
+    is_generic_title_token(stem)
+}
+
+/// Derives a stable, collision-resistant short ID for a raw manifest URL so saved files
+/// never collide on `[index]`. Prefers `/id/<hex>/` path segments (e.g. `googlevideo.com`),
+/// otherwise hashes the URL after stripping volatile signing/expiration query parameters.
+pub fn derive_stream_unique_id(url_str: &str) -> String {
+    if let Ok(parsed) = url::Url::parse(url_str.trim()) {
+        let segs: Vec<&str> = parsed
+            .path_segments()
+            .map(|s| s.collect())
+            .unwrap_or_default();
+        for pair in segs.windows(2) {
+            if pair[0].eq_ignore_ascii_case("id")
+                && pair[1].len() >= 6
+                && pair[1].chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+            {
+                return pair[1].chars().take(10).collect();
+            }
+        }
+        let mut canonical = format!(
+            "{}{}",
+            parsed.host_str().unwrap_or("").to_ascii_lowercase(),
+            parsed.path()
+        );
+        let mut stable_params: Vec<(String, String)> = parsed
+            .query_pairs()
+            .filter(|(k, _)| {
+                !matches!(
+                    k.to_ascii_lowercase().as_str(),
+                    "expire"
+                        | "ei"
+                        | "ip"
+                        | "sig"
+                        | "signature"
+                        | "lsig"
+                        | "lsparams"
+                        | "sparams"
+                        | "pot"
+                        | "token"
+                        | "t"
+                )
+            })
+            .map(|(k, v)| (k.into_owned(), v.into_owned()))
+            .collect();
+        stable_params.sort();
+        for (k, v) in stable_params {
+            canonical.push('|');
+            canonical.push_str(&k);
+            canonical.push('=');
+            canonical.push_str(&v);
+        }
+        let mut hash: u64 = 0xcbf29ce484222325;
+        for b in canonical.as_bytes() {
+            hash ^= u64::from(*b);
+            hash = hash.wrapping_mul(0x100000001b3);
+        }
+        return format!("{hash:016x}")[..10].to_string();
+    }
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for b in url_str.as_bytes() {
+        hash ^= u64::from(*b);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    format!("{hash:016x}")[..10].to_string()
+}
+
+fn escape_ytdlp_template_literal(raw: &str) -> String {
+    raw.replace('%', "%%")
+}
+
+fn build_output_template_with_hints(url: &str, config: &EffectiveJobConfig) -> String {
+    let is_manifest = is_generic_manifest_url(url);
+    let title_hint = config
+        .title_hint
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && !is_generic_title_token(s));
+    let uploader_hint = config
+        .uploader_hint
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    if !is_manifest || (title_hint.is_none() && uploader_hint.is_none()) {
+        if !is_manifest {
+            return filename::render_ytdlp_output_template_for(
+                &config.filename_policy,
+                &config.site_display_name,
+                config.quality_preset == QualityPreset::AudioOnly,
+            );
+        }
+    }
+
+    let policy = &config.filename_policy;
+    let max_len = policy.max_title_length.clamp(30, 200);
+    let today = chrono::Local::now().format("%Y%m%d").to_string();
+    let unique_id = derive_stream_unique_id(url);
+
+    let clean_title = title_hint.map(|t| {
+        escape_ytdlp_template_literal(&filename::sanitize_segment(
+            t,
+            max_len,
+            policy.emoji_policy,
+            policy.forbidden_char_policy,
+        ))
+    });
+    let clean_uploader = uploader_hint.map(|u| {
+        escape_ytdlp_template_literal(&filename::sanitize_segment(
+            u,
+            80,
+            policy.emoji_policy,
+            policy.forbidden_char_policy,
+        ))
+    });
+
+    let mut folder_prefix = filename::render_ytdlp_folder_template(
+        &policy.folder_template,
+        &config.site_display_name,
+    );
+    if let Some(up) = clean_uploader.as_deref().filter(|s| !s.is_empty()) {
+        folder_prefix = folder_prefix
+            .replace("%(playlist_title,channel,uploader|Unknown)s", up)
+            .replace("%(channel,uploader|Unknown)s", up);
+    }
+
+    let raw_tpl = policy.filename_template.trim();
+    let mut name = if raw_tpl.is_empty() {
+        format!("%(upload_date|{today})s_%(title).{max_len}s_[{unique_id}].%(ext)s")
+    } else if raw_tpl.contains("%(") {
+        raw_tpl.to_string()
+    } else {
+        let clean_site = escape_ytdlp_template_literal(&filename::sanitize_segment(
+            &config.site_display_name,
+            80,
+            policy.emoji_policy,
+            policy.forbidden_char_policy,
+        ));
+        let title_expr = match clean_title.as_deref().filter(|s| !s.is_empty()) {
+            Some(t) => t.to_string(),
+            None => format!("%(title).{max_len}s"),
+        };
+        let up_expr = clean_uploader
+            .as_deref()
+            .filter(|s| !s.is_empty())
+            .unwrap_or("%(channel,uploader|Unknown)s");
+        let mapped = raw_tpl
+            .replace("{site}", &clean_site)
+            .replace("{uploader}", up_expr)
+            .replace("{playlist_or_uploader}", up_expr)
+            .replace("{playlist}", "%(playlist_title|)s")
+            .replace("{subcategory}", "%(extractor_key|media)s")
+            .replace("{title}", &title_expr)
+            .replace("{id}", &unique_id)
+            .replace("{date}", &format!("%(upload_date|{today})s"))
+            .replace("{num}", "%(playlist_index&{:02d}|)s")
+            .replace("{ext}", "%(ext)s");
+        if mapped.contains("%(ext)s") {
+            mapped
+        } else {
+            format!("{mapped}.%(ext)s")
+        }
+    };
+
+    if !policy.filename_suffix.is_empty() {
+        let sfx = escape_ytdlp_template_literal(&policy.filename_suffix);
+        if let Some(pos) = name.rfind(".%(ext)s") {
+            name.insert_str(pos, &sfx);
+        } else {
+            name.push_str(&sfx);
+        }
+    }
+
+    if policy.split_media_folders {
+        let media_sub = if config.quality_preset == QualityPreset::AudioOnly {
+            "Audio/"
+        } else {
+            "Videos/"
+        };
+        format!("{folder_prefix}{media_sub}{name}")
+    } else {
+        format!("{folder_prefix}{name}")
+    }
+}
+
 pub fn build_output_template(template: &str, suffix: &str) -> String {
     let mut policy = crate::protocol::FilenamePolicy::default();
     policy.filename_template = template.to_string();
@@ -325,11 +554,7 @@ pub fn build_download_args(
     args.push(config.download_root.to_string_lossy().to_string());
 
     args.push("-o".to_string());
-    args.push(filename::render_ytdlp_output_template_for(
-        &config.filename_policy,
-        &config.site_display_name,
-        config.quality_preset == QualityPreset::AudioOnly,
-    ));
+    args.push(build_output_template_with_hints(url, config));
 
     if config.yt_dlp_force_generic || config.yt_dlp_unsupported_site_mode {
         args.push("--force-generic-extractor".to_string());
@@ -415,7 +640,9 @@ pub fn build_download_args(
         args.push("--write-info-json".to_string());
     }
 
-    if config.use_archive {
+    // Never pass `--download-archive` for generic HLS/DASH manifests (`index.m3u8`, etc.):
+    // yt-dlp's generic extractor writes `generic index` and falsely skips unrelated videos.
+    if config.use_archive && !is_generic_manifest_url(url) {
         if let Some(af) = archive_file {
             args.push("--download-archive".to_string());
             args.push(af.to_string_lossy().to_string());
@@ -615,17 +842,26 @@ pub fn dispatch_stream_line(
         return None;
     }
     if let Some((title, thumb)) = parse_meta_line(&line) {
-        {
+        let effective_title = {
             let mut guard = captured_meta.lock().expect("meta lock");
-            if title.is_some() {
-                guard.0 = title.clone();
+            if let Some(t) = title.as_deref() {
+                let keep_existing = guard
+                    .0
+                    .as_deref()
+                    .map(|prev| !prev.trim().is_empty() && !is_generic_title_token(prev))
+                    .unwrap_or(false)
+                    && is_generic_title_token(t);
+                if !keep_existing {
+                    guard.0 = Some(t.to_string());
+                }
             }
             if thumb.is_some() {
                 guard.1 = thumb.clone();
             }
-        }
+            guard.0.clone()
+        };
         emit(CoreEventPayload::Metadata {
-            title,
+            title: effective_title,
             thumbnail_url: thumb,
         });
         return None;
@@ -884,8 +1120,15 @@ impl EngineRunner for YtDlpRunner {
         let controller = proc.controller.clone();
 
         let saved_files = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let initial_title = ctx
+            .config
+            .title_hint
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && !is_generic_title_token(s))
+            .map(str::to_string);
         let captured_meta =
-            std::sync::Arc::new(std::sync::Mutex::new((None::<String>, None::<String>)));
+            std::sync::Arc::new(std::sync::Mutex::new((initial_title, None::<String>)));
         let item_idx = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
 
         let saved_for_out = saved_files.clone();
@@ -1026,5 +1269,57 @@ impl EngineRunner for YtDlpRunner {
             cancelled: false,
             graceful_cancel: false,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{build_download_args, derive_stream_unique_id, is_generic_manifest_url};
+    use crate::profile::{merge_config, GlobalDefaults, JobOverrides};
+    use std::path::Path;
+
+    #[test]
+    fn detects_generic_manifest_urls_and_derives_distinct_ids() {
+        let gv1 = "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1798126085/ei/abc/ip/1.2.3.4/id/572cfb2a85751111/index.m3u8";
+        let gv2 = "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1798126999/ei/xyz/ip/5.6.7.8/id/99aabbccddeeff00/index.m3u8";
+        let gv1_refreshed = "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1799999999/ei/zzz/ip/9.9.9.9/id/572cfb2a85751111/index.m3u8";
+
+        assert!(is_generic_manifest_url(gv1));
+        assert!(is_generic_manifest_url("https://cdn.example.com/hls/master.m3u8?token=123"));
+        assert!(is_generic_manifest_url("https://cdn.example.com/live/manifest.mpd"));
+        assert!(!is_generic_manifest_url("https://www.youtube.com/shorts/-qfXe4dBGKs"));
+        assert!(!is_generic_manifest_url("https://cdn.example.com/clip/my_movie_2026.mp4"));
+
+        assert_eq!(derive_stream_unique_id(gv1), "572cfb2a85");
+        assert_eq!(derive_stream_unique_id(gv1_refreshed), "572cfb2a85");
+        assert_ne!(derive_stream_unique_id(gv1), derive_stream_unique_id(gv2));
+    }
+
+    #[test]
+    fn manifest_download_skips_archive_and_applies_title_hint() {
+        let gv = "https://manifest.googlevideo.com/api/manifest/hls_playlist/id/572cfb2a85751111/index.m3u8";
+        let globals = GlobalDefaults::default();
+        let overrides = JobOverrides {
+            title_hint: Some("어떤 스타일 좋아해:) 100% #dance".to_string()),
+            uploader_hint: Some("MingMing".to_string()),
+            ..JobOverrides::default()
+        };
+        let cfg = merge_config(&globals, None, &overrides, false);
+        let args = build_download_args(gv, &cfg, None, Some(Path::new("archives/generic.txt")));
+
+        assert!(!args.iter().any(|a| a == "--download-archive"));
+        let out_idx = args.iter().position(|a| a == "-o").unwrap();
+        let tpl = &args[out_idx + 1];
+        assert!(tpl.contains("어떤 스타일 좋아해"));
+        assert!(tpl.contains("100%%"));
+        assert!(tpl.contains("MingMing"));
+        assert!(tpl.contains("[572cfb2a85]"));
+        assert!(!tpl.contains("Unknown"));
+        assert!(!tpl.contains("[%(id)s]"));
+
+        // Normal YouTube URL still receives --download-archive untouched
+        let yt = "https://www.youtube.com/shorts/-qfXe4dBGKs";
+        let yt_args = build_download_args(yt, &cfg, None, Some(Path::new("archives/youtube.txt")));
+        assert!(yt_args.iter().any(|a| a == "--download-archive"));
     }
 }

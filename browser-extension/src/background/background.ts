@@ -16,6 +16,7 @@ import {
   classifyStreamByContentType,
   classifyStreamByUrl,
   clearStreamsForTab,
+  enrichStreamsTitleForTab,
   getStreamsForTab,
   recordStream,
   takeRequestHeaders,
@@ -66,6 +67,24 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
+async function recordStreamWithTabMeta(
+  tabId: number,
+  url: string,
+  kind: ReturnType<typeof classifyStreamByUrl> & string,
+  opts: { contentType?: string; referer?: string; userAgent?: string }
+): Promise<void> {
+  let pageTitle: string | undefined;
+  let pageUrl: string | undefined;
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    pageTitle = tab?.title || undefined;
+    pageUrl = tab?.url || undefined;
+  } catch {
+    // Tab may already be closed
+  }
+  await recordStream(tabId, url, kind, { ...opts, pageTitle, pageUrl });
+}
+
 // ── IDM-Style Media Stream Sniffer ─────────────────────────────────────────
 const onBeforeSendHeadersHandler = (
   details: chrome.webRequest.OnBeforeSendHeadersDetails
@@ -74,7 +93,7 @@ const onBeforeSendHeadersHandler = (
   const snap = captureRequestHeaders(details.requestId, details.requestHeaders);
   const kind = classifyStreamByUrl(details.url);
   if (kind) {
-    void recordStream(details.tabId, details.url, kind, {
+    void recordStreamWithTabMeta(details.tabId, details.url, kind, {
       referer: snap.referer,
       userAgent: snap.userAgent,
     });
@@ -107,7 +126,7 @@ chrome.webRequest.onHeadersReceived.addListener(
     const kind = classifyStreamByContentType(details.url, ct);
     const reqSnap = takeRequestHeaders(details.requestId);
     if (kind) {
-      void recordStream(details.tabId, details.url, kind, {
+      void recordStreamWithTabMeta(details.tabId, details.url, kind, {
         contentType: ct,
         referer: reqSnap?.referer,
         userAgent: reqSnap?.userAgent,
@@ -119,13 +138,26 @@ chrome.webRequest.onHeadersReceived.addListener(
 );
 
 // Clear sniffed streams on tab close or main-frame navigation
+const lastTabUrl = new Map<number, string>();
+
 chrome.tabs.onRemoved.addListener((tabId) => {
+  lastTabUrl.delete(tabId);
   void clearStreamsForTab(tabId);
 });
 
-chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
-  if (changeInfo.status === "loading" && changeInfo.url) {
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (changeInfo.url) {
+    const prev = lastTabUrl.get(tabId);
+    lastTabUrl.set(tabId, changeInfo.url);
+    if (prev !== changeInfo.url) {
+      void clearStreamsForTab(tabId);
+    }
+  } else if (changeInfo.status === "loading" && tab.url && lastTabUrl.get(tabId) !== tab.url) {
+    lastTabUrl.set(tabId, tab.url);
     void clearStreamsForTab(tabId);
+  }
+  if (changeInfo.title) {
+    void enrichStreamsTitleForTab(tabId, changeInfo.title, tab.url);
   }
 });
 
@@ -233,18 +265,25 @@ async function handleEnqueueAccount(
 async function handleEnqueueStream(
   stream: SniffedStream,
   quality: QualityPreset,
-  sendCookies: boolean
+  sendCookies: boolean,
+  titleHint?: string,
+  uploaderHint?: string,
+  pageUrl?: string
 ): Promise<ActionResult> {
   const lang = await getExtLang();
-  const cookieTarget = stream.referer || stream.url;
+  const cookieTarget = stream.referer || pageUrl || stream.pageUrl || stream.url;
   const { cookieProfileId, cookieCount } = await syncCookiesIfRequested(cookieTarget, sendCookies);
+  const effectiveTitle = (stream.pageTitle || titleHint || "").trim() || null;
+  const effectiveUploader = (uploaderHint || "").trim() || null;
   const enq = await enqueueDownload({
     url: stream.url,
     engine_override: "yt-dlp",
     quality_preset: quality === "inherit" ? null : quality,
-    custom_referer: stream.referer || null,
+    custom_referer: stream.referer || pageUrl || stream.pageUrl || null,
     user_agent: stream.userAgent || null,
     cookie_profile_id: cookieProfileId ?? null,
+    title_hint: effectiveTitle,
+    uploader_hint: effectiveUploader,
   });
   const cookieNote =
     cookieCount > 0 ? extT(lang, "msg.cookie_note", { count: cookieCount }) : "";
@@ -254,7 +293,7 @@ async function handleEnqueueStream(
     engine: "yt-dlp",
     cookieCount,
     message: extT(lang, "msg.queued_stream", {
-      file: stream.filename,
+      file: effectiveTitle || stream.filename,
       cookie: cookieNote,
     }),
   };
@@ -312,6 +351,9 @@ chrome.runtime.onMessage.addListener((msg: ExtensionMessage, _sender, sendRespon
           const tabId = tab?.id ?? null;
           const tabUrl = tab?.url ?? "";
           const tabTitle = tab?.title ?? "";
+          if (tabId != null && tabTitle) {
+            await enrichStreamsTitleForTab(tabId, tabTitle, tabUrl);
+          }
           const [detectedAccount, streams, cookieAutoSync] = await Promise.all([
             tabId != null ? detectAccountOnTab(tabId, tabUrl) : Promise.resolve(null),
             tabId != null ? getStreamsForTab(tabId) : Promise.resolve([]),
@@ -359,7 +401,14 @@ chrome.runtime.onMessage.addListener((msg: ExtensionMessage, _sender, sendRespon
           return;
         }
         case "ENQUEUE_STREAM": {
-          const res = await handleEnqueueStream(msg.stream, msg.quality, msg.sendCookies);
+          const res = await handleEnqueueStream(
+            msg.stream,
+            msg.quality,
+            msg.sendCookies,
+            msg.titleHint,
+            msg.uploaderHint,
+            msg.pageUrl
+          );
           sendResponse(res);
           return;
         }

@@ -393,11 +393,12 @@ impl CoreService {
                 .cookie_profile_id
                 .as_deref()
                 .and_then(|id| self.cookies.resolve_cookie_file(id));
-            let archive_file = if eff.use_archive {
-                Some(self.storage.archive_path_for(&eff.site_key))
-            } else {
-                None
-            };
+            let archive_file =
+                if eff.use_archive && !crate::runner::ytdlp::is_generic_manifest_url(&url) {
+                    Some(self.storage.archive_path_for(&eff.site_key))
+                } else {
+                    None
+                };
 
             let single_req = EnqueueDownloadRequest {
                 url: Some(url.clone()),
@@ -548,7 +549,9 @@ impl CoreService {
                 .cookie_profile_id
                 .as_deref()
                 .and_then(|id| self.cookies.resolve_cookie_file(id));
-            let archive_file = if eff.use_archive {
+            let archive_file = if eff.use_archive
+                && !crate::runner::ytdlp::is_generic_manifest_url(&existing.url)
+            {
                 Some(self.storage.archive_path_for(&eff.site_key))
             } else {
                 None

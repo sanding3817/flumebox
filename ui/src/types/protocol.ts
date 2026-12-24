@@ -327,6 +327,8 @@ export interface EnqueueDownloadRequest {
   custom_format_expr?: string | null;
   max_items?: number | null;
   date_after?: string | null;
+  title_hint?: string | null;
+  uploader_hint?: string | null;
   extra_args?: string[] | null;
 }
 

@@ -135,6 +135,8 @@ export interface EnqueueDownloadRequest {
   quality_preset?: QualityPreset | null;
   max_items?: number | null;
   date_after?: string | null;
+  title_hint?: string | null;
+  uploader_hint?: string | null;
   extra_args?: string[] | null;
 }
 
@@ -171,6 +173,8 @@ export interface SniffedStream {
   kind: StreamKind;
   filename: string;
   domain: string;
+  pageTitle?: string;
+  pageUrl?: string;
   contentType?: string;
   referer?: string;
   userAgent?: string;
@@ -214,6 +218,9 @@ export type ExtensionMessage =
       stream: SniffedStream;
       quality: QualityPreset;
       sendCookies: boolean;
+      titleHint?: string;
+      uploaderHint?: string;
+      pageUrl?: string;
     }
   | { type: "SYNC_COOKIES_ONLY"; url: string };
 

@@ -827,6 +827,10 @@ pub struct EnqueueDownloadRequest {
     #[serde(default)]
     pub date_after: Option<String>,
     #[serde(default)]
+    pub title_hint: Option<String>,
+    #[serde(default)]
+    pub uploader_hint: Option<String>,
+    #[serde(default)]
     pub extra_args: Option<Vec<String>>,
 }
 

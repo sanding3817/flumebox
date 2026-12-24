@@ -124,22 +124,42 @@ export function takeRequestHeaders(requestId: string): HeaderSnapshot | undefine
   return snap;
 }
 
+export function cleanPageTitle(raw?: string | null): string | undefined {
+  if (!raw) return undefined;
+  let t = raw.trim();
+  if (!t) return undefined;
+  // Strip leading notification counts like "(2) " and trailing " - YouTube"
+  t = t.replace(/^\(\d+\)\s+/, "");
+  t = t.replace(/\s+-\s+YouTube$/i, "");
+  t = t.trim();
+  return t || undefined;
+}
+
 export async function recordStream(
   tabId: number,
   url: string,
   kind: StreamKind,
-  opts: { contentType?: string; referer?: string; userAgent?: string } = {}
+  opts: {
+    contentType?: string;
+    referer?: string;
+    userAgent?: string;
+    pageTitle?: string;
+    pageUrl?: string;
+  } = {}
 ): Promise<void> {
   if (tabId < 0) return;
   await ensureHydrated();
   const list = tabStreams.get(tabId) ?? [];
+  const cleanedTitle = cleanPageTitle(opts.pageTitle);
   const existingIdx = list.findIndex((s) => s.url === url);
   if (existingIdx >= 0) {
-    // Update captured headers if newly enriched
+    // Update captured headers/title if newly enriched
     const prev = list[existingIdx];
     if (!prev.referer && opts.referer) prev.referer = opts.referer;
     if (!prev.userAgent && opts.userAgent) prev.userAgent = opts.userAgent;
     if (!prev.contentType && opts.contentType) prev.contentType = opts.contentType;
+    if (!prev.pageTitle && cleanedTitle) prev.pageTitle = cleanedTitle;
+    if (!prev.pageUrl && opts.pageUrl) prev.pageUrl = opts.pageUrl;
     persistSoon();
     return;
   }
@@ -150,6 +170,8 @@ export async function recordStream(
     kind,
     filename,
     domain,
+    pageTitle: cleanedTitle,
+    pageUrl: opts.pageUrl,
     contentType: opts.contentType,
     referer: opts.referer,
     userAgent: opts.userAgent,
@@ -161,6 +183,33 @@ export async function recordStream(
   tabStreams.set(tabId, list);
   persistSoon();
   await updateBadge(tabId);
+}
+
+export async function enrichStreamsTitleForTab(
+  tabId: number,
+  rawTitle?: string | null,
+  pageUrl?: string | null
+): Promise<void> {
+  if (tabId < 0) return;
+  const cleaned = cleanPageTitle(rawTitle);
+  if (!cleaned && !pageUrl) return;
+  await ensureHydrated();
+  const list = tabStreams.get(tabId);
+  if (!list || list.length === 0) return;
+  let changed = false;
+  for (const s of list) {
+    if (cleaned && !s.pageTitle) {
+      s.pageTitle = cleaned;
+      changed = true;
+    }
+    if (pageUrl && !s.pageUrl) {
+      s.pageUrl = pageUrl;
+      changed = true;
+    }
+  }
+  if (changed) {
+    persistSoon();
+  }
 }
 
 export async function getStreamsForTab(tabId: number): Promise<SniffedStream[]> {

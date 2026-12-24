@@ -127,13 +127,22 @@ function renderStreams(streams: SniffedStream[]): void {
 
     const meta = document.createElement("div");
     meta.className = "stream-meta";
+    const titleText = s.pageTitle || currentState?.tabTitle || "";
     const name = document.createElement("div");
-    name.className = "stream-name mono";
-    name.textContent = s.filename;
-    name.title = s.url;
+    if (titleText) {
+      name.className = "stream-name stream-title";
+      name.textContent = titleText;
+      name.title = `${titleText}\n${s.url}`;
+    } else {
+      name.className = "stream-name mono";
+      name.textContent = s.filename;
+      name.title = s.url;
+    }
     const dom = document.createElement("div");
-    dom.className = "stream-domain";
-    dom.textContent = s.domain || s.url;
+    dom.className = "stream-domain mono";
+    dom.textContent = titleText
+      ? `${s.filename} · ${s.domain || s.url}`
+      : s.domain || s.url;
     meta.append(name, dom);
 
     const btn = document.createElement("button");
@@ -148,6 +157,9 @@ function renderStreams(streams: SniffedStream[]): void {
           stream: s,
           quality: getSelectedQuality(),
           sendCookies: el<HTMLInputElement>("chk-send-cookies").checked,
+          titleHint: s.pageTitle || currentState?.tabTitle || undefined,
+          uploaderHint: currentState?.detectedAccount?.displayName || undefined,
+          pageUrl: currentState?.tabUrl || undefined,
         });
         setToast(res.message, res.ok ? "ok" : "err");
       } catch (err) {
