@@ -64,7 +64,6 @@
   "top.schedule": "⏰ 예약",
   "top.schedule_title": "현재 URL을 라이브 감시 또는 정기 수집 예약으로 등록",
   "top.download": "다운로드",
-
   "nav.all": "전체",
   "nav.active": "진행중",
   "nav.completed": "완료",
@@ -80,11 +79,9 @@
   "nav.sched_hint": "앱이 켜져 있는 동안 15초마다 예약 도래 여부를 자동 확인합니다",
   "nav.sched_new": "+ 새 예약 등록",
   "main.empty": "URL을 상단에 붙여넣고 Enter를 누르거나, 브라우저 링크를 창 어디든 드래그해 놓으세요.",
-
   "status.clipboard": "📋 클립보드 감지",
   "status.retry_failed": "↻ 실패 재시도",
   "status.stop_all": "⏸ 전체중지",
-
   "settings.title": "⚙ 전역 설정",
   "settings.unsaved": "● 저장 안 됨",
   "settings.tab.general": "기본",
@@ -102,7 +99,6 @@
   "common.save": "저장",
   "common.duplicate": "복제",
   "common.none": "사용 안 함",
-
   "gen.download_root.title": "다운로드 저장 폴더",
   "gen.download_root.desc": "모든 영상·사진이 저장되는 기본 폴더입니다. 1회성 저장 위치는 상단 개별옵션 ▾에서 지정할 수 있습니다.",
   "gen.filename.title": "파일 이름 & 폴더 자동 정리 정책 (전역 기본값)",
@@ -117,7 +113,6 @@
   "gen.suffix": "기본 파일명 접미사 (확장자 직전 삽입)",
   "gen.split_media": "사진 / 동영상 폴더 자동 분리 (하위 Images · Videos 폴더로 구분 저장)",
   "gen.preview": "실시간 저장 경로 미리보기",
-
   "gen.network.title": "동시 다운로드 & 네트워크",
   "gen.global_conc": "전역 동시 다운로드 수",
   "gen.site_conc": "사이트별 동시 다운로드 수",
@@ -125,7 +120,6 @@
   "gen.sleep_min_ph": "최소",
   "gen.sleep_max_ph": "최대",
   "gen.proxy": "기본 프록시",
-
   "gen.app.title": "앱 동작 및 언어",
   "gen.close_behavior": "창 닫기(X) 버튼 동작",
   "gen.close_ask": "매번 물어보기 (기본)",
@@ -134,11 +128,9 @@
   "gen.language": "표시 언어 (Language)",
   "gen.open_lang_dir": "📂 언어 폴더 열기",
   "gen.lang_hint": "lang/ 폴더에 <코드>.json 언어 파일을 추가하면 누구나 새 언어를 추가할 수 있습니다.",
-
   "gen.appdata.title": "데이터 저장 위치 (app_data)",
   "gen.clear_archives": "아카이브 기록 초기화",
   "gen.open_appdata": "📂 데이터 폴더 열기",
-
   "post.quality_section": "기본 화질 & 원본 음원 (yt-dlp)",
   "post.quality": "기본 화질 프리셋",
   "post.codec": "기본 선호 코덱 (스트림 선택 · 재인코딩 없음)",
@@ -147,7 +139,6 @@
   "post.remux_section": "무손실 리먹싱 (FFmpeg)",
   "post.remux_preset": "기본 리먹싱 프리셋",
   "post.remux_hint": "재인코딩은 수행하지 않으며, 리먹싱 선택 시에도 -c copy로 화질·음질 손실 없이 컨테이너만 정리합니다. 이미지 파일은 자동 건너뛰며, 라이브 녹화(fMP4)는 원본 모드에서도 타임스탬프가 00:00:00으로 자동 정리됩니다.",
-
   "tools.engine_title": "엔진 버전 및 업데이트",
   "tools.recheck": "버전 재점검",
   "tools.ytdlp_adv": "고급 옵션 (yt-dlp 기본값) ▾",
@@ -177,7 +168,6 @@
   "tools.schema_title": "프로토콜 스키마 내보내기 (개발·자동화용)",
   "tools.schema_desc": "외부 CLI / MCP / Python 연동 시 참조하는 JSON Schema(app_data/protocol_schema.json)를 갱신합니다. 일반 GUI 다운로드에서는 사용하지 않아도 됩니다.",
   "tools.schema_btn": "protocol_schema.json 내보내기",
-
   "pf.open_dir": "📂 프로파일 폴더",
   "pf.restore_defaults": "기본 샘플 복원",
   "pf.new": "+ 새 프로파일",
@@ -215,7 +205,6 @@
   "pf.filename_box_title": "사이트 전용 파일 이름 & 폴더 정책",
   "pf.folder_tpl": "폴더 템플릿",
   "pf.file_tpl": "파일명 템플릿",
-
   "cookie.global_title": "🌐 전역 기본 쿠키 설정",
   "cookie.global_none": "사용 안 함 (전역 쿠키 없음)",
   "cookie.global_apply": "전역 쿠키 적용",
@@ -224,25 +213,21 @@
   "cookie.security_note": "Netscape 형식 cookies.txt만 저장하며, 보안 가드레일에 따라 세션 토큰 원문 값은 절대 노출되지 않습니다.",
   "cookie.drop_hint": "cookies.txt 파일을 여기에 드래그하거나 선택하세요",
   "cookie.pick_btn": "파일 선택 및 등록",
-
   "sched.modal_title": "예약 감시 편집",
   "sched.info_archive": "• 아카이브 유지(증분 수집): 예약 실행 시 기존 다운로드 기록(아카이브)을 유지하며 새 게시물·영상만 자동으로 받습니다. (이미 받은 항목은 중복 다운로드하지 않습니다.)",
   "sched.info_missed": "• 종료 중 예약 시각 경과 시: 앱이 꺼져 있는 동안 지정 시각이 지났다면, 다음에 프로그램을 다시 실행했을 때 약 15초 내에 놓친 예약을 1회 즉시 실행한 뒤 다음 주기로 갱신됩니다. (특정 시간대 제한이 켜져 있고 현재가 그 시간대 밖이면 다음 허용 시각까지 대기합니다.)",
   "sched.enable_now": "등록 즉시 예약 감시 활성화",
   "sched.save": "예약 저장",
-
   "close.title": "창 닫기",
   "close.prompt": "프로그램을 완전히 종료할까요, 아니면 시스템 트레이에 숨겨 백그라운드로 실행할까요?",
   "close.desc": "백그라운드 모드에서는 예약 감시(라이브·정기 수집)와 브라우저 익스텐션 연동이 계속 동작합니다. 트레이 아이콘을 클릭하거나 우클릭 → 창 열기로 언제든 다시 열 수 있습니다.",
   "close.remember": "이 선택을 기본값으로 저장 (전역 설정 > 기본에서 변경 가능)",
   "close.to_tray": "백그라운드로 숨기기 (트레이)",
   "close.exit": "완전 종료",
-
   "port.title": "로컬 RPC 포트 변경",
   "port.label": "새 포트 번호 (1024~65535)",
   "port.warning": "포트를 변경하면 기존에 연결된 브라우저 익스텐션과 외부 CLI/MCP 클라이언트의 연결이 해제됩니다. 변경 후 [연동 정보 복사]로 재연동해야 합니다.",
   "port.confirm": "포트 변경 및 적용",
-
   "tip.folder_tpl": "폴더 경로를 만들 때만 쓰이는 분류 규칙입니다. {playlist_or_uploader}(재생목록이 있으면 목록명, 없으면 업로더), {subcategory}, {playlist}는 폴더 전용으로만 사용하는 것을 권장하며, 파일명에는 보통 넣지 않습니다.",
   "tip.file_tpl": "저장되는 개별 파일 이름을 만드는 규칙입니다. {title}, {id}, {date}, {num}(캐러셀/연번), {ext}(확장자) 등은 파일명 전용 토큰이며, {site}/{uploader}는 필요 시 파일명에도 함께 쓸 수 있습니다.",
   "tip.global_conc": "프로그램 전체에서 동시에 실행할 최대 다운로드 작업 수입니다. 너무 높이면 사이트 차단(429)이나 속도 저하가 생길 수 있습니다.",
@@ -258,7 +243,6 @@
   "tip.user_agent": "요청 시 브라우저 신분증 역할을 하는 문자열입니다. 쿠키를 추출한 브라우저와 동일하게 맞추면 403/로그인 풀림을 줄일 수 있습니다.",
   "tip.impersonate": "TLS 지문을 Chrome/Edge/Safari 등 실제 브라우저처럼 위장해 Cloudflare 등 봇 차단을 우회합니다. (yt-dlp 전용)",
   "tip.pot_args": "YouTube 봇 차단 우회를 위해 bgutil PO Token HTTP 서버를 연동할 때 사용하는 고급 extractor-args입니다. 필요 없으면 비워두세요.",
-
   "msg.token_rotate_confirm": "로컬 RPC 인증 토큰을 새로 발급할까요?\n\n토큰을 갱신하면 기존에 연결된 브라우저 익스텐션과 외부 CLI/MCP 클라이언트의 연결이 해제되며, 새 연동 정보로 다시 연결해야 합니다.",
   "msg.token_rotated": "인증 토큰을 갱신했습니다. [연동 정보 복사]로 브라우저 익스텐션을 다시 연결하세요.",
   "msg.port_changed": "로컬 RPC 포트를 {port}(으)로 변경했습니다. 기존 연결이 해제되었으므로 [연동 정보 복사]로 브라우저 익스텐션/외부 클라이언트를 재연동하세요.",
@@ -270,7 +254,6 @@
   "msg.btn_update": "업데이트",
   "msg.btn_download": "다운로드",
   "msg.btn_update_channel": "업데이트 / 채널 전환",
-
   "hist.all_sites": "전체 사이트",
   "hist.sites_header": "사이트별 저장 현황",
   "hist.db_size": "DB 크기: {size}",
@@ -330,7 +313,6 @@
   "hist.toast_hist_deleted": "기록 {records}건 삭제 완료 (파일 {files}건 · 예약 보호 {sched}건 · 활성 스킵 {active}건)",
   "hist.toast_arch_deleted": "아카이브 {count}건 제거 완료 (남은 항목 {remaining}건)",
   "hist.toast_redownload": "다운로드 큐에 다시 등록했습니다.",
-
   "top.quality_prefix": "화질",
   "job.st.queued": "대기",
   "job.st.analyzing": "분석",
@@ -361,5 +343,19 @@
   "ctx.view_logs": "📝 CLI 명령어 및 로그 보기",
   "ctx.remove": "목록에서 제거",
   "ctx.delete_with_files": "🗑 파일 포함 삭제",
-  "main.no_match": "필터 조건에 맞는 작업이 없습니다."
+  "main.no_match": "필터 조건에 맞는 작업이 없습니다.",
+  "update.badge": "↑ v{ver}",
+  "update.badge_tip": "새 버전 v{ver} 업데이트 확인",
+  "update.title": "Flumebox 앱 업데이트",
+  "update.available_badge": "새 버전 v{ver}",
+  "update.release_notes": "릴리즈 보기",
+  "update.checking": "확인 중...",
+  "update.check_btn": "업데이트 확인",
+  "update.applying": "적용 중...",
+  "update.apply_btn": "업데이트 및 재시작",
+  "update.active_warn": "주의: 진행 중인 작업 {count}건이 중단됩니다.",
+  "update.confirm_msg": "Flumebox를 v{ver}(으)로 업데이트하고 재시작할까요?",
+  "update.preserve_note": "app_data / Tools / downloads 폴더는 그대로 보존됩니다.",
+  "update.downloading": "업데이트 파일 다운로드 및 무결성 검증 중...",
+  "update.desc": "GitHub Releases 포터블 ZIP을 받아 앱 파일만 교체하며, app_data · Tools · downloads는 보존됩니다."
 }

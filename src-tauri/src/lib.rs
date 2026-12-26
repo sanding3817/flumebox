@@ -2,7 +2,8 @@ use media_crawler_core::profile::{
     self, list_language_packs, resolve_lang_dir, GlobalDefaults, SiteProfile,
 };
 use media_crawler_core::protocol::{
-    AppPathsInfo, CloseBehavior, ControlJobRequest, ControlJobResponse, CookieProfileSummary,
+    AppPathsInfo, AppUpdateApplyResult, AppUpdateInfo, CloseBehavior, ControlJobRequest,
+    ControlJobResponse, CookieProfileSummary,
     CoreEvent, CoreEventPayload, DeleteArchiveEntriesRequest, DeleteArchiveEntriesResponse,
     DeleteDownloadHistoryRequest, DeleteDownloadHistoryResponse, EngineStatusInfo,
     EngineUpdateResult, EnqueueDownloadRequest, EnqueueDownloadResponse, GalleryDlUpdateChannel,
@@ -769,6 +770,57 @@ async fn download_ffmpeg(state: State<'_, AppState>) -> Result<EngineUpdateResul
 }
 
 #[tauri::command]
+async fn check_app_update(state: State<'_, AppState>) -> Result<AppUpdateInfo, String> {
+    state.core.check_app_update().await.map_err(err_str)
+}
+
+#[tauri::command]
+async fn apply_app_update(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<AppUpdateApplyResult, String> {
+    let exe_path = std::env::current_exe().map_err(|e| e.to_string())?;
+    let (res, script_path) = state
+        .core
+        .prepare_app_update(&exe_path)
+        .await
+        .map_err(err_str)?;
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+        std::process::Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-WindowStyle",
+                "Hidden",
+                "-File",
+            ])
+            .arg(&script_path)
+            .creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP)
+            .spawn()
+            .map_err(|e| format!("업데이트 헬퍼 실행 실패: {e}"))?;
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = script_path;
+        return Err("자동 교체는 Windows 포터블 빌드에서만 지원됩니다.".to_string());
+    }
+
+    let app_handle = app.clone();
+    state.is_exiting.store(true, Ordering::SeqCst);
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        app_handle.exit(0);
+    });
+    Ok(res)
+}
+
+#[tauri::command]
 async fn test_custom_cli_extractor(
     state: State<'_, AppState>,
     req: TestCustomCliRequest,
@@ -1246,6 +1298,8 @@ pub fn run() {
             update_deno,
             update_streamlink,
             download_ffmpeg,
+            check_app_update,
+            apply_app_update,
             test_custom_cli_extractor,
             list_schedules,
             upsert_schedule,

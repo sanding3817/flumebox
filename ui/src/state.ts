@@ -6,9 +6,10 @@ import {
   type Signal,
   signal,
 } from "@preact/signals";
-import { invokeCmd } from "./ipc";
+import { invokeCmd, isTauriAvailable } from "./ipc";
 import type {
   AppPathsInfo,
+  AppUpdateInfo,
   CookieProfileSummary,
   CoreEvent,
   EngineKind,
@@ -275,6 +276,10 @@ export const settingsFeedback = signal<FeedbackState>({
   isErr: false,
 });
 export const engineFeedback = signal<FeedbackState>({ msg: "", isErr: false });
+export const appUpdateInfo = signal<AppUpdateInfo | null>(null);
+export const appUpdateChecking = signal<boolean>(false);
+export const appUpdateApplying = signal<boolean>(false);
+export const appUpdateFeedback = signal<FeedbackState>({ msg: "", isErr: false });
 export const profileFeedback = signal<FeedbackState>({ msg: "", isErr: false });
 export const cookieFeedback = signal<FeedbackState>({ msg: "", isErr: false });
 
@@ -780,7 +785,8 @@ export function setScheduleKindFilter(kind: "all" | ScheduleKind): void {
 }
 
 export function setActiveMainTab(tab: MainView): void {
-  activeMainTab.value = tab === "schedules" ? "schedules" : "jobs";
+  activeMainTab.value =
+    tab === "schedules" || tab === "history" ? tab : "jobs";
 }
 
 export function setFilterStatus(status: JobFilter): void {
@@ -1034,6 +1040,37 @@ export function buildOneTimePayload(): Partial<EnqueueDownloadRequest> {
       : null,
     ignore_archive: o.ignoreArchive,
   };
+}
+
+export async function checkAppUpdate(
+  silent = false,
+): Promise<AppUpdateInfo | null> {
+  if (!isTauriAvailable() || appUpdateChecking.peek()) return null;
+  appUpdateChecking.value = true;
+  if (!silent) {
+    appUpdateFeedback.value = { msg: "", isErr: false };
+  }
+  try {
+    const info = await invokeCmd("check_app_update");
+    appUpdateInfo.value = info;
+    if (!silent) {
+      appUpdateFeedback.value = {
+        msg: info.message,
+        isErr: false,
+      };
+    }
+    return info;
+  } catch (err) {
+    if (!silent) {
+      appUpdateFeedback.value = {
+        msg: formatError(err),
+        isErr: true,
+      };
+    }
+    return null;
+  } finally {
+    appUpdateChecking.value = false;
+  }
 }
 
 export async function loadJobs(): Promise<void> {

@@ -1080,6 +1080,46 @@ pub struct EngineUpdateResult {
     pub message: String,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct AppUpdateInfo {
+    #[serde(default)]
+    pub current_version: String,
+    #[serde(default)]
+    pub latest_version: Option<String>,
+    #[serde(default)]
+    pub update_available: bool,
+    #[serde(default)]
+    pub release_url: Option<String>,
+    #[serde(default)]
+    pub release_notes: Option<String>,
+    #[serde(default)]
+    pub asset_name: Option<String>,
+    #[serde(default)]
+    pub download_url: Option<String>,
+    #[serde(default)]
+    pub asset_size_bytes: Option<u64>,
+    #[serde(default)]
+    pub sha256: Option<String>,
+    #[serde(default)]
+    pub checked_at: String,
+    #[serde(default)]
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct AppUpdateApplyResult {
+    #[serde(default)]
+    pub applied: bool,
+    #[serde(default)]
+    pub target_version: String,
+    #[serde(default)]
+    pub sha256_verified: bool,
+    #[serde(default)]
+    pub requires_restart: bool,
+    #[serde(default)]
+    pub message: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "mode", rename_all = "snake_case")]
 pub enum ProgressPayload {
@@ -1697,6 +1737,8 @@ pub struct ProtocolSchemaBundle {
     pub sync_browser_cookies_response: SyncBrowserCookiesResponse,
     pub engine_status: EngineStatusInfo,
     pub engine_update_result: EngineUpdateResult,
+    pub app_update_info: AppUpdateInfo,
+    pub app_update_apply_result: AppUpdateApplyResult,
     pub core_event: CoreEvent,
     pub progress_payload: ProgressPayload,
     pub site_profile: SiteProfile,

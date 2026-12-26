@@ -5,12 +5,14 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 
 use crate::error::{CoreError, CoreResult};
 use crate::process::{read_lossy_to_string, spawn_managed_command};
 use crate::profile::{detect_deno_binary, BinaryPaths};
 use crate::protocol::{
-    EngineStatusInfo, EngineUpdateResult, GalleryDlUpdateChannel, YtDlpUpdateChannel,
+    AppUpdateApplyResult, AppUpdateInfo, EngineStatusInfo, EngineUpdateResult,
+    GalleryDlUpdateChannel, YtDlpUpdateChannel,
 };
 
 const YTDLP_STABLE_API: &str = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest";
@@ -1170,10 +1172,445 @@ pub async fn download_ffmpeg(
     ))
 }
 
+// ── Flumebox App Portable Self-Updater (Option A: GitHub Releases + SHA-256) ──
+
+const FLUMEBOX_RELEASE_API: &str =
+    "https://api.github.com/repos/dewyeyed/flumebox/releases/latest";
+
+/// Parses a semantic version string (e.g. `"v0.7.2"` or `"0.7.1-beta.1"`) into numeric parts.
+fn parse_semver_parts(raw: &str) -> Vec<u64> {
+    let trimmed = raw.trim().trim_start_matches(['v', 'V']);
+    let core = trimmed.split(['-', '+']).next().unwrap_or(trimmed);
+    core.split('.')
+        .filter_map(|p| p.trim().parse::<u64>().ok())
+        .collect()
+}
+
+/// Returns `true` when `latest` is strictly newer than `current`.
+pub fn is_newer_semver(current: &str, latest: &str) -> bool {
+    let c = parse_semver_parts(current);
+    let l = parse_semver_parts(latest);
+    if c.is_empty() || l.is_empty() {
+        return false;
+    }
+    let max_len = c.len().max(l.len());
+    for i in 0..max_len {
+        let cv = c.get(i).copied().unwrap_or(0);
+        let lv = l.get(i).copied().unwrap_or(0);
+        if lv > cv {
+            return true;
+        }
+        if lv < cv {
+            return false;
+        }
+    }
+    false
+}
+
+/// Extracts `(asset_name, download_url, size_bytes, digest_sha256, checksums_url)` for the
+/// portable Windows ZIP from a GitHub Releases API JSON payload.
+pub fn select_flumebox_portable_asset(
+    json: &Value,
+) -> Option<(String, String, Option<u64>, Option<String>, Option<String>)> {
+    let assets = json.get("assets")?.as_array()?;
+    let mut chosen: Option<(String, String, Option<u64>, Option<String>)> = None;
+    let mut checksums_url: Option<String> = None;
+
+    for asset in assets {
+        let name = asset.get("name").and_then(|v| v.as_str())?.trim();
+        let lower = name.to_ascii_lowercase();
+        let url = asset
+            .get("browser_download_url")
+            .and_then(|v| v.as_str())?
+            .trim();
+        if url.is_empty() {
+            continue;
+        }
+        if matches!(
+            lower.as_str(),
+            "sha256sums.txt" | "sha256sums" | "checksums.txt"
+        ) {
+            checksums_url = Some(url.to_string());
+            continue;
+        }
+        if lower.ends_with(".zip") && lower.contains("portable") {
+            let size = asset.get("size").and_then(|v| v.as_u64());
+            let digest = asset
+                .get("digest")
+                .and_then(|v| v.as_str())
+                .and_then(|d| {
+                    let s = d.trim();
+                    let hex = s
+                        .strip_prefix("sha256:")
+                        .or_else(|| s.strip_prefix("SHA256:"))
+                        .unwrap_or("");
+                    if hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+                        Some(hex.to_ascii_lowercase())
+                    } else {
+                        None
+                    }
+                });
+            let is_flumebox = lower.contains("flumebox");
+            if chosen.is_none() || is_flumebox {
+                chosen = Some((name.to_string(), url.to_string(), size, digest));
+            }
+        }
+    }
+
+    let (name, url, size, digest) = chosen?;
+    Some((name, url, size, digest, checksums_url))
+}
+
+/// Parses standard `sha256sum` output to locate the hex digest for `target_filename`.
+pub fn parse_sha256_sums(content: &str, target_filename: &str) -> Option<String> {
+    let target_lower = target_filename.trim().to_ascii_lowercase();
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let mut parts = trimmed.split_whitespace();
+        let hash = parts.next()?;
+        let fname = parts.next()?;
+        let clean_name = fname.trim_start_matches('*').to_ascii_lowercase();
+        if hash.len() == 64
+            && hash.chars().all(|c| c.is_ascii_hexdigit())
+            && (clean_name == target_lower || clean_name.ends_with(&format!("/{target_lower}")))
+        {
+            return Some(hash.to_ascii_lowercase());
+        }
+    }
+    None
+}
+
+/// Computes the lowercase hexadecimal SHA-256 digest of a file on disk.
+pub fn compute_file_sha256(path: &Path) -> CoreResult<String> {
+    use std::io::Read;
+    let mut file = fs::File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 65536];
+    loop {
+        let n = file.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    let digest = hasher.finalize();
+    Ok(digest.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// Returns `true` when the executable lives inside a Cargo `target/debug` or `target/release`
+/// directory so self-update never overwrites developer build artifacts.
+pub fn is_dev_target_dir(exe_dir: &Path) -> bool {
+    let Some(last) = exe_dir.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    let Some(parent) = exe_dir.parent().and_then(|p| p.file_name()).and_then(|n| n.to_str())
+    else {
+        return false;
+    };
+    parent.eq_ignore_ascii_case("target")
+        && (last.eq_ignore_ascii_case("debug") || last.eq_ignore_ascii_case("release"))
+}
+
+/// Checks GitHub Releases (`dewyeyed/flumebox`) for a newer portable release.
+pub async fn check_app_update(current_version: &str) -> CoreResult<AppUpdateInfo> {
+    let client = build_http_client(20)?;
+    let json = fetch_json_with_fallback(&client, &[FLUMEBOX_RELEASE_API]).await?;
+    let checked_at = chrono::Utc::now().to_rfc3339();
+
+    let tag_raw = json
+        .get("tag_name")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let latest_version = tag_raw
+        .as_deref()
+        .map(|s| s.trim_start_matches(['v', 'V']).to_string());
+    let release_url = json
+        .get("html_url")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let release_notes = json
+        .get("body")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(|s| {
+            let mut chars = s.chars();
+            let clipped: String = chars.by_ref().take(1500).collect();
+            if chars.next().is_some() {
+                format!("{clipped}…")
+            } else {
+                clipped
+            }
+        });
+
+    let update_available = latest_version
+        .as_deref()
+        .map(|lv| is_newer_semver(current_version, lv))
+        .unwrap_or(false);
+
+    let asset_info = select_flumebox_portable_asset(&json);
+    let (asset_name, download_url, asset_size_bytes, mut sha256, checksums_url) = match asset_info {
+        Some((n, u, sz, dg, csum)) => (Some(n), Some(u), sz, dg, csum),
+        None => (None, None, None, None, None),
+    };
+
+    if sha256.is_none() && update_available {
+        if let (Some(csum_url), Some(name)) = (checksums_url.as_deref(), asset_name.as_deref()) {
+            if let Ok(resp) = client.get(csum_url).send().await {
+                if resp.status().is_success() {
+                    if let Ok(text) = resp.text().await {
+                        sha256 = parse_sha256_sums(&text, name);
+                    }
+                }
+            }
+        }
+    }
+
+    let message = match (update_available, latest_version.as_deref()) {
+        (true, Some(lv)) if download_url.is_some() => {
+            format!("새 버전 v{lv}를 사용할 수 있습니다 (현재 v{current_version}).")
+        }
+        (true, Some(lv)) => {
+            format!("새 버전 v{lv}가 출시되었지만 포터블 ZIP 파일을 찾지 못했습니다.")
+        }
+        (false, Some(lv)) => format!("최신 버전(v{lv})을 사용 중입니다."),
+        _ => "릴리즈 버전 정보를 확인하지 못했습니다.".to_string(),
+    };
+
+    Ok(AppUpdateInfo {
+        current_version: current_version.to_string(),
+        latest_version,
+        update_available,
+        release_url,
+        release_notes,
+        asset_name,
+        download_url,
+        asset_size_bytes,
+        sha256,
+        checked_at,
+        message,
+    })
+}
+
+/// Stages a verified portable update into a temp directory and returns the helper script path
+/// to launch just before exiting the running process. Never touches `app_data/`, `Tools/`,
+/// or `downloads/`.
+pub async fn download_and_stage_app_update(
+    current_version: &str,
+    current_exe_path: &Path,
+) -> CoreResult<(AppUpdateApplyResult, PathBuf)> {
+    let exe_dir = current_exe_path
+        .parent()
+        .ok_or_else(|| CoreError::Config("현재 실행 파일 폴더를 확인할 수 없습니다.".to_string()))?;
+    if is_dev_target_dir(exe_dir) {
+        return Err(CoreError::Validation(
+            "개발 빌드(target/debug·release)에서는 앱 자동 교체를 실행할 수 없습니다. 포터블 실행 파일에서 실행하세요."
+                .to_string(),
+        ));
+    }
+
+    let info = check_app_update(current_version).await?;
+    if !info.update_available {
+        return Err(CoreError::Validation(info.message));
+    }
+    let target_version = info
+        .latest_version
+        .clone()
+        .unwrap_or_else(|| "latest".to_string());
+    let download_url = info.download_url.clone().ok_or_else(|| {
+        CoreError::Network("최신 릴리즈에서 포터블 ZIP 다운로드 URL을 찾을 수 없습니다.".to_string())
+    })?;
+
+    let stage_root = std::env::temp_dir().join(format!(
+        "flumebox-update-{}-{}",
+        target_version.replace(['/', '\\', ' '], "_"),
+        std::process::id()
+    ));
+    if stage_root.exists() {
+        let _ = fs::remove_dir_all(&stage_root);
+    }
+    fs::create_dir_all(&stage_root)?;
+
+    let zip_path = stage_root.join("package.zip");
+    let extract_dir = stage_root.join("extracted");
+
+    let client = build_http_client(300)?;
+    if let Err(err) = download_to_file(&client, &download_url, &zip_path).await {
+        let _ = fs::remove_dir_all(&stage_root);
+        return Err(err);
+    }
+
+    let mut sha256_verified = false;
+    if let Some(expected_hash) = info.sha256.as_deref() {
+        let actual = compute_file_sha256(&zip_path)?;
+        if !actual.eq_ignore_ascii_case(expected_hash) {
+            let _ = fs::remove_dir_all(&stage_root);
+            return Err(CoreError::Network(format!(
+                "업데이트 파일 SHA-256 검증 실패 (기대: {expected_hash}, 실제: {actual})"
+            )));
+        }
+        sha256_verified = true;
+    }
+
+    if let Err(err) = extract_zip_archive(&zip_path, &extract_dir).await {
+        let _ = fs::remove_dir_all(&stage_root);
+        return Err(err);
+    }
+
+    let new_exe = find_file_recursive(&extract_dir, "flumebox.exe")
+        .or_else(|| find_file_recursive(&extract_dir, "media-crawler-gui.exe"))
+        .ok_or_else(|| {
+            let _ = fs::remove_dir_all(&stage_root);
+            CoreError::Process("업데이트 ZIP 내부에서 실행 파일(flumebox.exe)을 찾을 수 없습니다.".to_string())
+        })?;
+    let payload_root = new_exe.parent().unwrap_or(&extract_dir).to_path_buf();
+
+    // Belt-and-suspenders: strip any user-data directories inside staging payload so they can never overwrite local state.
+    for protected in ["app_data", "Tools", "downloads"] {
+        let p = payload_root.join(protected);
+        if p.exists() {
+            let _ = fs::remove_dir_all(&p);
+        }
+    }
+
+    let exe_name = current_exe_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("flumebox.exe");
+    let pid = std::process::id();
+    let esc = |p: &Path| p.to_string_lossy().replace('\'', "''");
+    let esc_str = |s: &str| s.replace('\'', "''");
+
+    let script_path = stage_root.join("apply_update.ps1");
+    let script_body = format!(
+        r#"$ErrorActionPreference = 'Stop'
+$targetPid = {pid}
+$payloadRoot = '{payload}'
+$targetDir = '{target}'
+$targetExeName = '{exe_name}'
+$newExeName = '{new_exe_name}'
+$stageRoot = '{stage_root}'
+
+# Wait up to 30s for running app to exit cleanly
+for ($i = 0; $i -lt 60; $i++) {{
+    if (-not (Get-Process -Id $targetPid -ErrorAction SilentlyContinue)) {{ break }}
+    Start-Sleep -Milliseconds 500
+}}
+Start-Sleep -Milliseconds 300
+
+# Copy allowlisted app files only (never app_data, Tools, or downloads)
+$srcExe = Join-Path $payloadRoot $newExeName
+$dstExe = Join-Path $targetDir $targetExeName
+for ($attempt = 0; $attempt -lt 12; $attempt++) {{
+    try {{
+        Copy-Item -LiteralPath $srcExe -Destination $dstExe -Force
+        break
+    }} catch {{
+        if ($attempt -eq 11) {{ throw }}
+        Start-Sleep -Milliseconds 500
+    }}
+}}
+
+foreach ($dirName in @('lang', 'docs', 'examples', 'browser-extension')) {{
+    $srcD = Join-Path $payloadRoot $dirName
+    $dstD = Join-Path $targetDir $dirName
+    if (Test-Path -LiteralPath $srcD) {{
+        Copy-Item -LiteralPath $srcD -Destination $targetDir -Recurse -Force
+    }}
+}}
+foreach ($fileName in @('media-crawler-cli.exe', 'media-crawler-mcp.exe', 'LICENSE', 'README.md', 'README.ko.md')) {{
+    $srcF = Join-Path $payloadRoot $fileName
+    if (Test-Path -LiteralPath $srcF) {{
+        Copy-Item -LiteralPath $srcF -Destination (Join-Path $targetDir $fileName) -Force
+    }}
+}}
+
+Start-Process -FilePath $dstExe -WorkingDirectory $targetDir
+Start-Sleep -Milliseconds 600
+Remove-Item -LiteralPath $stageRoot -Recurse -Force -ErrorAction SilentlyContinue
+"#,
+        pid = pid,
+        payload = esc(&payload_root),
+        target = esc(exe_dir),
+        exe_name = esc_str(exe_name),
+        new_exe_name = esc_str(
+            new_exe
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("flumebox.exe")
+        ),
+        stage_root = esc(&stage_root),
+    );
+    fs::write(&script_path, script_body.as_bytes())?;
+
+    let verify_note = if sha256_verified {
+        " (SHA-256 검증 완료)"
+    } else {
+        ""
+    };
+    Ok((
+        AppUpdateApplyResult {
+            applied: true,
+            target_version: target_version.clone(),
+            sha256_verified,
+            requires_restart: true,
+            message: format!("v{target_version} 업데이트 준비 완료{verify_note}. 앱을 재시작해 적용합니다."),
+        },
+        script_path,
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn semver_comparison_and_flumebox_asset_selection() {
+        assert!(is_newer_semver("0.7.1", "0.7.2"));
+        assert!(is_newer_semver("v0.7.1", "v0.8.0"));
+        assert!(is_newer_semver("0.7.1", "1.0.0"));
+        assert!(!is_newer_semver("0.7.1", "0.7.1"));
+        assert!(!is_newer_semver("0.7.2", "0.7.1"));
+
+        let sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        let payload = json!({
+            "tag_name": "v0.7.2",
+            "assets": [
+                {
+                    "name": "SHA256SUMS.txt",
+                    "browser_download_url": "https://github.com/dewyeyed/flumebox/releases/download/v0.7.2/SHA256SUMS.txt"
+                },
+                {
+                    "name": "flumebox-v0.7.2-portable.zip",
+                    "size": 7654321,
+                    "digest": format!("sha256:{sha}"),
+                    "browser_download_url": "https://github.com/dewyeyed/flumebox/releases/download/v0.7.2/flumebox-v0.7.2-portable.zip"
+                }
+            ]
+        });
+        let (name, url, size, digest, csum) = select_flumebox_portable_asset(&payload).unwrap();
+        assert_eq!(name, "flumebox-v0.7.2-portable.zip");
+        assert!(url.ends_with("flumebox-v0.7.2-portable.zip"));
+        assert_eq!(size, Some(7654321));
+        assert_eq!(digest.as_deref(), Some(sha));
+        assert!(csum.unwrap().ends_with("SHA256SUMS.txt"));
+
+        let sums = format!("{sha}  flumebox-v0.7.2-portable.zip\n");
+        assert_eq!(
+            parse_sha256_sums(&sums, "flumebox-v0.7.2-portable.zip").as_deref(),
+            Some(sha)
+        );
+        assert!(is_dev_target_dir(Path::new(r"C:\repo\target\debug")));
+        assert!(is_dev_target_dir(Path::new(r"C:\repo\target\release")));
+        assert!(!is_dev_target_dir(Path::new(r"C:\Tools\Flumebox")));
+    }
 
     #[test]
     fn infers_gallery_dl_channel() {

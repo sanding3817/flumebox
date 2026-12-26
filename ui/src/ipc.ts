@@ -1,5 +1,7 @@
 import type {
   AppPathsInfo,
+  AppUpdateApplyResult,
+  AppUpdateInfo,
   CloseBehavior,
   ControlJobRequest,
   ControlJobResponse,
@@ -113,6 +115,8 @@ export interface IpcCommands {
   update_deno: { args: EmptyArgs; result: EngineUpdateResult };
   update_streamlink: { args: EmptyArgs; result: EngineUpdateResult };
   download_ffmpeg: { args: EmptyArgs; result: EngineUpdateResult };
+  check_app_update: { args: EmptyArgs; result: AppUpdateInfo };
+  apply_app_update: { args: EmptyArgs; result: AppUpdateApplyResult };
   test_custom_cli_extractor: {
     args: { req: TestCustomCliRequest };
     result: TestCustomCliResponse;

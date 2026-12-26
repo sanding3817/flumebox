@@ -967,7 +967,7 @@ export function ProfilesTab() {
                 </div>
 
                 <label class="field-row">
-                  <span class="field-label">사이트 화질 프리셋 (yt-dlp)</span>
+                  <span class="field-label">사이트 화질 프리셋 (yt-dlp · streamlink)</span>
                   <select
                     value={draft.engine_options.yt_dlp.quality_preset}
                     onChange={(e) => {

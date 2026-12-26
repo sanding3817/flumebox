@@ -64,7 +64,6 @@
   "top.schedule": "⏰ Schedule",
   "top.schedule_title": "Add this URL as a live watch or periodic sync schedule",
   "top.download": "Download",
-
   "nav.all": "All",
   "nav.active": "Active",
   "nav.completed": "Done",
@@ -80,11 +79,9 @@
   "nav.sched_hint": "Checks due schedules every 15s while the app is running",
   "nav.sched_new": "+ New Schedule",
   "main.empty": "Paste a URL above and press Enter, or drag a link anywhere onto this window.",
-
   "status.clipboard": "📋 Clipboard",
   "status.retry_failed": "↻ Retry Failed",
   "status.stop_all": "⏸ Stop All",
-
   "settings.title": "⚙ Global Settings",
   "settings.unsaved": "● Unsaved",
   "settings.tab.general": "General",
@@ -102,7 +99,6 @@
   "common.save": "Save",
   "common.duplicate": "Duplicate",
   "common.none": "Disabled",
-
   "gen.download_root.title": "Download Folder",
   "gen.download_root.desc": "Default folder for all downloaded videos and images. For a one-time folder, use Options ▾ in the top bar.",
   "gen.filename.title": "Filename & Folder Organization (Global Default)",
@@ -117,7 +113,6 @@
   "gen.suffix": "Default Filename Suffix (before extension)",
   "gen.split_media": "Split Images / Videos into separate subfolders (Images · Videos)",
   "gen.preview": "Live Output Path Preview",
-
   "gen.network.title": "Concurrent Downloads & Network",
   "gen.global_conc": "Global Concurrent Downloads",
   "gen.site_conc": "Per-Site Concurrent Downloads",
@@ -125,7 +120,6 @@
   "gen.sleep_min_ph": "Min",
   "gen.sleep_max_ph": "Max",
   "gen.proxy": "Default Proxy",
-
   "gen.app.title": "App Behavior & Language",
   "gen.close_behavior": "Window Close (X) Action",
   "gen.close_ask": "Ask every time (default)",
@@ -134,11 +128,9 @@
   "gen.language": "Display Language",
   "gen.open_lang_dir": "📂 Open lang Folder",
   "gen.lang_hint": "Add a <code>.json file in the lang/ folder to contribute a new language.",
-
   "gen.appdata.title": "Data Directory (app_data)",
   "gen.clear_archives": "Clear Archive History",
   "gen.open_appdata": "📂 Open Data Folder",
-
   "post.quality_section": "Default Quality & Audio (yt-dlp)",
   "post.quality": "Default Quality Preset",
   "post.codec": "Preferred Codec (stream selection · no re-encode)",
@@ -147,7 +139,6 @@
   "post.remux_section": "Lossless Remuxing (FFmpeg)",
   "post.remux_preset": "Default Remux Preset",
   "post.remux_hint": "No re-encoding is performed; remux presets use -c copy to preserve quality. Images are skipped, and fMP4 live recordings are normalized to 00:00:00 automatically.",
-
   "tools.engine_title": "Engine Versions & Updates",
   "tools.recheck": "Re-check",
   "tools.ytdlp_adv": "Advanced Options (yt-dlp defaults) ▾",
@@ -177,7 +168,6 @@
   "tools.schema_title": "Export Protocol Schema (Dev / Automation)",
   "tools.schema_desc": "Regenerates app_data/protocol_schema.json for CLI / MCP / Python integrations. Not required for normal GUI downloads.",
   "tools.schema_btn": "Export protocol_schema.json",
-
   "pf.open_dir": "📂 Profiles Folder",
   "pf.restore_defaults": "Restore Defaults",
   "pf.new": "+ New Profile",
@@ -215,7 +205,6 @@
   "pf.filename_box_title": "Site-Specific Filename & Folder Policy",
   "pf.folder_tpl": "Folder Template",
   "pf.file_tpl": "Filename Template",
-
   "cookie.global_title": "🌐 Global Default Cookie",
   "cookie.global_none": "Disabled (no global cookie)",
   "cookie.global_apply": "Apply Global Cookie",
@@ -224,25 +213,21 @@
   "cookie.security_note": "Only Netscape cookies.txt files are stored. Raw session tokens are never exposed in responses or logs.",
   "cookie.drop_hint": "Drag & drop cookies.txt here or choose a file",
   "cookie.pick_btn": "Select & Import File",
-
   "sched.modal_title": "Edit Schedule",
   "sched.info_archive": "• Incremental (Archive Kept): Scheduled runs keep your download archive and fetch only new posts/videos without duplicating previously downloaded files.",
   "sched.info_missed": "• Missed Schedule Catch-Up: If a scheduled time passed while the app was closed, it runs once within ~15s after relaunch and then advances to the next slot (or waits if outside the active window).",
   "sched.enable_now": "Enable schedule immediately",
   "sched.save": "Save Schedule",
-
   "close.title": "Close Window",
   "close.prompt": "Exit the application completely or hide it to the system tray?",
   "close.desc": "In background mode, scheduled watches and browser extension sync keep running. Click the tray icon or right-click → Open Window to restore anytime.",
   "close.remember": "Remember this choice (changeable in Settings > General)",
   "close.to_tray": "Hide to Tray (Background)",
   "close.exit": "Exit Completely",
-
   "port.title": "Change Local RPC Port",
   "port.label": "New Port (1024~65535)",
   "port.warning": "Changing the port disconnects existing browser extensions and external CLI/MCP clients. Re-pair using [Copy Pairing Info] after changing.",
   "port.confirm": "Change & Apply Port",
-
   "tip.folder_tpl": "Controls subfolder structure only. Tokens like {playlist_or_uploader} (playlist name if present, else uploader), {subcategory}, and {playlist} are intended for folders and usually omitted from filenames.",
   "tip.file_tpl": "Controls each saved file's name. Tokens like {title}, {id}, {date}, {num} (carousel/index), and {ext} are for filenames; {site} and {uploader} can also be used here if desired.",
   "tip.global_conc": "Maximum number of concurrent download jobs across the entire app. Setting this too high may trigger rate limits (HTTP 429) or slow down throughput.",
@@ -258,7 +243,6 @@
   "tip.user_agent": "Browser identifier header sent with requests. Matching the browser where cookies were exported helps avoid 403/logout issues.",
   "tip.impersonate": "Impersonates a real browser TLS fingerprint (Chrome/Edge/Safari) to bypass anti-bot protections like Cloudflare (yt-dlp only).",
   "tip.pot_args": "Optional extractor-args for bgutil PO Token HTTP server used to bypass YouTube bot checks.",
-
   "msg.token_rotate_confirm": "Generate a new local RPC auth token?\n\nRotating the token disconnects existing browser extensions and external CLI/MCP clients until re-paired.",
   "msg.token_rotated": "Auth token rotated. Use [Copy Pairing Info] to re-pair your browser extension.",
   "msg.port_changed": "Local RPC port changed to {port}. Existing connections were dropped—use [Copy Pairing Info] to re-pair.",
@@ -270,7 +254,6 @@
   "msg.btn_update": "Update",
   "msg.btn_download": "Download",
   "msg.btn_update_channel": "Update / Switch",
-
   "hist.all_sites": "All Sites",
   "hist.sites_header": "Site Storage",
   "hist.db_size": "DB Size: {size}",
@@ -330,7 +313,6 @@
   "hist.toast_hist_deleted": "Deleted {records} records (files {files} · protected scheduled {sched} · skipped active {active})",
   "hist.toast_arch_deleted": "Removed {count} archive entries ({remaining} remaining)",
   "hist.toast_redownload": "Re-queued download.",
-
   "top.quality_prefix": "Quality",
   "job.st.queued": "Queued",
   "job.st.analyzing": "Analyzing",
@@ -361,5 +343,19 @@
   "ctx.view_logs": "📝 View CLI Command & Logs",
   "ctx.remove": "Hide from List",
   "ctx.delete_with_files": "🗑 Delete with Files",
-  "main.no_match": "No jobs match the current filter."
+  "main.no_match": "No jobs match the current filter.",
+  "update.badge": "↑ v{ver}",
+  "update.badge_tip": "Check new version v{ver}",
+  "update.title": "Flumebox App Update",
+  "update.available_badge": "New v{ver}",
+  "update.release_notes": "Release Notes",
+  "update.checking": "Checking...",
+  "update.check_btn": "Check for Updates",
+  "update.applying": "Applying...",
+  "update.apply_btn": "Update & Restart",
+  "update.active_warn": "Warning: {count} active task(s) will be interrupted.",
+  "update.confirm_msg": "Update Flumebox to v{ver} and restart?",
+  "update.preserve_note": "app_data / Tools / downloads folders will be preserved.",
+  "update.downloading": "Downloading update package and verifying integrity...",
+  "update.desc": "Downloads the portable ZIP from GitHub Releases and replaces only app files. app_data, Tools, and downloads are preserved."
 }

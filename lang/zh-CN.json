@@ -64,7 +64,6 @@
   "top.schedule": "⏰ 计划",
   "top.schedule_title": "将此URL添加为直播监控或定期同步计划",
   "top.download": "下载",
-
   "nav.all": "全部",
   "nav.active": "进行中",
   "nav.completed": "已完成",
@@ -80,11 +79,9 @@
   "nav.sched_hint": "应用运行期间每15秒检查一次到期计划",
   "nav.sched_new": "+ 新建计划",
   "main.empty": "在上方粘贴URL并按Enter键，或将链接拖拽到本窗口任意位置。",
-
   "status.clipboard": "📋 剪贴板",
   "status.retry_failed": "↻ 重试失败项",
   "status.stop_all": "⏸ 全部停止",
-
   "settings.title": "⚙ 全局设置",
   "settings.unsaved": "● 未保存",
   "settings.tab.general": "常规",
@@ -102,7 +99,6 @@
   "common.save": "保存",
   "common.duplicate": "复制",
   "common.none": "禁用",
-
   "gen.download_root.title": "下载保存目录",
   "gen.download_root.desc": "所有视频和图片的默认保存目录。单次下载位置可在顶部栏「选项 ▾」中覆盖。",
   "gen.filename.title": "文件名与文件夹自动整理策略（全局默认）",
@@ -117,7 +113,6 @@
   "gen.suffix": "默认文件名后缀（位于扩展名前）",
   "gen.split_media": "将图片与视频分别放入子文件夹 (Images · Videos)",
   "gen.preview": "输出路径实时预览",
-
   "gen.network.title": "并发下载与网络",
   "gen.global_conc": "全局最大并发下载数",
   "gen.site_conc": "单站点最大并发下载数",
@@ -125,7 +120,6 @@
   "gen.sleep_min_ph": "最小",
   "gen.sleep_max_ph": "最大",
   "gen.proxy": "默认代理",
-
   "gen.app.title": "应用行为与语言",
   "gen.close_behavior": "点击关闭窗口 (X) 时的操作",
   "gen.close_ask": "每次询问（默认）",
@@ -134,11 +128,9 @@
   "gen.language": "显示语言",
   "gen.open_lang_dir": "📂 打开 lang 目录",
   "gen.lang_hint": "在 lang/ 目录中添加 <code>.json 文件即可扩展新语言。",
-
   "gen.appdata.title": "数据目录 (app_data)",
   "gen.clear_archives": "清空归档历史",
   "gen.open_appdata": "📂 打开数据目录",
-
   "post.quality_section": "默认画质与音频 (yt-dlp)",
   "post.quality": "默认画质预设",
   "post.codec": "首选编码（仅选择流 · 不重编码）",
@@ -147,7 +139,6 @@
   "post.remux_section": "无损重封装 (FFmpeg)",
   "post.remux_preset": "默认重封装预设",
   "post.remux_hint": "不会进行重编码；重封装预设仅使用 -c copy 保持原始质量。图片会自动跳过，fMP4 直播录制会自动归一化至 00:00:00。",
-
   "tools.engine_title": "引擎版本与更新",
   "tools.recheck": "重新检测",
   "tools.ytdlp_adv": "高级选项 (yt-dlp 默认) ▾",
@@ -177,7 +168,6 @@
   "tools.schema_title": "导出协议 Schema（开发 / 自动化）",
   "tools.schema_desc": "为 CLI / MCP / Python 集成重新生成 app_data/protocol_schema.json。普通 GUI 下载无需执行此操作。",
   "tools.schema_btn": "导出 protocol_schema.json",
-
   "pf.open_dir": "📂 配置目录",
   "pf.restore_defaults": "恢复默认",
   "pf.new": "+ 新建配置",
@@ -215,7 +205,6 @@
   "pf.filename_box_title": "站点专属文件名与文件夹策略",
   "pf.folder_tpl": "文件夹模板",
   "pf.file_tpl": "文件名模板",
-
   "cookie.global_title": "🌐 全局默认 Cookie",
   "cookie.global_none": "禁用（不使用全局 Cookie）",
   "cookie.global_apply": "应用全局 Cookie",
@@ -224,25 +213,21 @@
   "cookie.security_note": "仅保存 Netscape 格式的 cookies.txt。原始会话令牌绝不会在响应或日志中暴露。",
   "cookie.drop_hint": "将 cookies.txt 拖拽到此处，或选择文件",
   "cookie.pick_btn": "选择并导入文件",
-
   "sched.modal_title": "编辑计划",
   "sched.info_archive": "• 增量同步（保留归档）: 计划任务会保留下载归档，仅抓取新帖子或新视频，不会重复下载已有文件。",
   "sched.info_missed": "• 错过计划补执行: 如果应用关闭期间错过了计划时间，重启后约15秒内会自动补执行一次，随后推进到下一周期（若不在活动时间窗内则等待）。",
   "sched.enable_now": "立即启用该计划",
   "sched.save": "保存计划",
-
   "close.title": "关闭窗口",
   "close.prompt": "要完全退出应用，还是将其隐藏到系统托盘？",
   "close.desc": "后台模式下，计划监控与浏览器扩展同步会继续运行。随时点击托盘图标或右键 →「打开窗口」即可恢复。",
   "close.remember": "记住此选择（可在 设置 > 常规 中修改）",
   "close.to_tray": "隐藏到托盘（后台运行）",
   "close.exit": "完全退出",
-
   "port.title": "修改本地 RPC 端口",
   "port.label": "新端口 (1024~65535)",
   "port.warning": "修改端口会断开现有浏览器扩展与外部 CLI / MCP 客户端的连接。修改后请使用 [复制配对信息] 重新配对。",
   "port.confirm": "修改并应用端口",
-
   "tip.folder_tpl": "仅控制子文件夹结构。{playlist_or_uploader}（有播放列表名时取之，否则取作者）、{subcategory}、{playlist} 用于文件夹路径，通常不放在文件名中。",
   "tip.file_tpl": "控制每个保存文件的名称。{title}、{id}、{date}、{num}（多图/序号）、{ext} 用于文件名；如有需要也可使用 {site} 与 {uploader}。",
   "tip.global_conc": "整个应用的最大并发下载任务数。设置过高可能触发限流 (HTTP 429) 或降低整体吞吐。",
@@ -258,7 +243,6 @@
   "tip.user_agent": "请求时发送的浏览器标识头。与导出 Cookie 所用浏览器保持一致有助于避免 403 或登出。",
   "tip.impersonate": "模拟真实浏览器 (Chrome/Edge/Safari) 的 TLS 指纹，以绕过 Cloudflare 等反爬保护（仅 yt-dlp）。",
   "tip.pot_args": "用于绕过 YouTube 人机校验的 bgutil PO Token HTTP 服务可选 extractor-args。",
-
   "msg.token_rotate_confirm": "确认生成新的本地 RPC 认证令牌？\n\n重置令牌后，现有浏览器扩展及外部 CLI / MCP 客户端需重新配对才能连接。",
   "msg.token_rotated": "认证令牌已重置。请点击 [复制配对信息] 重新配对浏览器扩展。",
   "msg.port_changed": "本地 RPC 端口已更改为 {port}。现有连接已断开，请使用 [复制配对信息] 重新配对。",
@@ -270,7 +254,6 @@
   "msg.btn_update": "更新",
   "msg.btn_download": "下载",
   "msg.btn_update_channel": "更新 / 切换",
-
   "hist.all_sites": "全部站点",
   "hist.sites_header": "站点存储",
   "hist.db_size": "数据库大小: {size}",
@@ -330,7 +313,6 @@
   "hist.toast_hist_deleted": "已删除 {records} 条记录（文件 {files} · 受保护计划 {sched} · 跳过运行中 {active}）",
   "hist.toast_arch_deleted": "已移除 {count} 条归档条目（剩余 {remaining} 条）",
   "hist.toast_redownload": "已重新加入下载队列。",
-
   "top.quality_prefix": "画质",
   "job.st.queued": "排队中",
   "job.st.analyzing": "解析中",
@@ -361,5 +343,19 @@
   "ctx.view_logs": "📝 查看 CLI 命令与日志",
   "ctx.remove": "从列表隐藏",
   "ctx.delete_with_files": "🗑 连同文件删除",
-  "main.no_match": "没有符合当前筛选条件的任务。"
+  "main.no_match": "没有符合当前筛选条件的任务。",
+  "update.badge": "↑ v{ver}",
+  "update.badge_tip": "查看新版本 v{ver}",
+  "update.title": "Flumebox 应用更新",
+  "update.available_badge": "新版本 v{ver}",
+  "update.release_notes": "查看发行说明",
+  "update.checking": "检查中...",
+  "update.check_btn": "检查更新",
+  "update.applying": "应用中...",
+  "update.apply_btn": "更新并重启",
+  "update.active_warn": "注意：有 {count} 个正在进行的任务会被中断。",
+  "update.confirm_msg": "是否将 Flumebox 更新至 v{ver} 并重启？",
+  "update.preserve_note": "app_data / Tools / downloads 文件夹将完整保留。",
+  "update.downloading": "正在下载更新包并校验完整性...",
+  "update.desc": "从 GitHub Releases 下载便携版 ZIP 并仅替换应用文件，保留 app_data · Tools · downloads。"
 }

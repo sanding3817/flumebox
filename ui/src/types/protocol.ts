@@ -528,6 +528,28 @@ export interface EngineUpdateResult {
   message: string;
 }
 
+export interface AppUpdateInfo {
+  current_version: string;
+  latest_version?: string | null;
+  update_available: boolean;
+  release_url?: string | null;
+  release_notes?: string | null;
+  asset_name?: string | null;
+  download_url?: string | null;
+  asset_size_bytes?: number | null;
+  sha256?: string | null;
+  checked_at: string;
+  message: string;
+}
+
+export interface AppUpdateApplyResult {
+  applied: boolean;
+  target_version: string;
+  sha256_verified: boolean;
+  requires_restart: boolean;
+  message: string;
+}
+
 export type CoreEventPayload =
   | {
       event: "routed";

@@ -345,7 +345,7 @@ export function SettingsModal() {
                   class="badge version-badge mono"
                   id="settings-version-badge"
                 >
-                  {paths?.app_version ? `v${paths.app_version}` : "v0.7.1"}
+                  {paths?.app_version ? `v${paths.app_version}` : "v0.7.2"}
                 </span>
                 {dirty && (
                   <span class="badge badge-dirty" id="settings-dirty-badge">

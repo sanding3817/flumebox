@@ -10,9 +10,11 @@ import {
   activeMainTab,
   activeScheduleCount,
   appPaths,
+  appUpdateInfo,
   applyCoreEvent,
   batch,
   batchModalOpen,
+  checkAppUpdate,
   CLIPBOARD_PREF_KEY,
   clipboardWatchEnabled,
   closeAllPopovers,
@@ -44,6 +46,7 @@ import {
   setGlobalDefaults,
   setLastClipboard,
   setSettingsModalOpen,
+  setSettingsTab,
   settingsModalOpen,
   streamPasswordModal,
   toggleCompactView,
@@ -196,8 +199,9 @@ function StatusBar() {
   const speed = totalSpeedBps.value;
   const activeSched = activeScheduleCount.value;
   const clipOn = clipboardWatchEnabled.value;
+  const updateInfo = appUpdateInfo.value;
 
-  const verTag = paths?.app_version ? `v${paths.app_version}` : "v0.7.1";
+  const verTag = paths?.app_version ? `v${paths.app_version}` : "v0.7.2";
   const yt = engines.find((e) => e.name === "yt-dlp");
   const deno = engines.find((e) => e.name === "deno");
   const tips: string[] = [];
@@ -233,6 +237,24 @@ function StatusBar() {
         >
           {verTag}
         </span>
+        {updateInfo?.update_available && updateInfo.latest_version && (
+          <button
+            type="button"
+            class="status-sched-pill"
+            id="status-app-update-pill"
+            title={tf("update.badge_tip", "새 버전 v{ver} 업데이트 확인", {
+              ver: updateInfo.latest_version,
+            })}
+            onClick={() => {
+              setSettingsTab("tools");
+              setSettingsModalOpen(true);
+            }}
+          >
+            {tf("update.badge", "↑ v{ver}", {
+              ver: updateInfo.latest_version,
+            })}
+          </button>
+        )}
         <span class="status-sep">|</span>
         <span id="status-summary" class="tabular">
           {tf("status.active_summary", "활성 {count}", {
@@ -491,6 +513,8 @@ export function App() {
           if (!disposed) setEngineStatuses(engines || []);
         })
         .catch(() => {});
+
+      void checkAppUpdate(true);
     };
 
     void setup();

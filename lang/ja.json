@@ -64,7 +64,6 @@
   "top.schedule": "⏰ 予約",
   "top.schedule_title": "このURLをライブ監視または定期同期のスケジュールに追加",
   "top.download": "ダウンロード",
-
   "nav.all": "すべて",
   "nav.active": "実行中",
   "nav.completed": "完了",
@@ -80,11 +79,9 @@
   "nav.sched_hint": "アプリ実行中は15秒ごとに予定時刻のスケジュールを確認します",
   "nav.sched_new": "+ 新規スケジュール",
   "main.empty": "上にURLを貼り付けてEnterキーを押すか、ウィンドウ内のどこにでもリンクをドラッグ＆ドロップしてください。",
-
   "status.clipboard": "📋 クリップボード",
   "status.retry_failed": "↻ 失敗を再試行",
   "status.stop_all": "⏸ すべて停止",
-
   "settings.title": "⚙ グローバル設定",
   "settings.unsaved": "● 未保存",
   "settings.tab.general": "一般",
@@ -102,7 +99,6 @@
   "common.save": "保存",
   "common.duplicate": "複製",
   "common.none": "無効",
-
   "gen.download_root.title": "ダウンロード保存フォルダ",
   "gen.download_root.desc": "すべての動画・画像を保存するデフォルトのフォルダです。1回限りの保存先は上部バーの「オプション ▾」で指定できます。",
   "gen.filename.title": "ファイル名・フォルダ自動整理ポリシー（全体デフォルト）",
@@ -117,7 +113,6 @@
   "gen.suffix": "デフォルト接尾辞（拡張子の直前）",
   "gen.split_media": "画像と動画を別フォルダに分ける (Images・Videos)",
   "gen.preview": "出力パスのリアルタイムプレビュー",
-
   "gen.network.title": "同時ダウンロードとネットワーク",
   "gen.global_conc": "全体の同時ダウンロード数",
   "gen.site_conc": "サイトごとの同時ダウンロード数",
@@ -125,7 +120,6 @@
   "gen.sleep_min_ph": "最小",
   "gen.sleep_max_ph": "最大",
   "gen.proxy": "デフォルトプロキシ",
-
   "gen.app.title": "アプリの動作と言語",
   "gen.close_behavior": "ウィンドウを閉じる (X) 時の動作",
   "gen.close_ask": "毎回確認する（デフォルト）",
@@ -134,11 +128,9 @@
   "gen.language": "表示言語",
   "gen.open_lang_dir": "📂 lang フォルダを開く",
   "gen.lang_hint": "lang/ フォルダに <code>.json ファイルを追加すると新しい言語を追加できます。",
-
   "gen.appdata.title": "データフォルダ (app_data)",
   "gen.clear_archives": "アーカイブ履歴を消去",
   "gen.open_appdata": "📂 データフォルダを開く",
-
   "post.quality_section": "デフォルト画質・音声 (yt-dlp)",
   "post.quality": "デフォルト画質プリセット",
   "post.codec": "優先コーデック（ストリーム選択・再エンコードなし）",
@@ -147,7 +139,6 @@
   "post.remux_section": "無劣化リマックス (FFmpeg)",
   "post.remux_preset": "デフォルトリマックスプリセット",
   "post.remux_hint": "再エンコードは行わず、-c copy で画質・音質を保ったままリマックスします。画像はスキップされ、fMP4 ライブ録画は自動で 00:00:00 起点に正規化されます。",
-
   "tools.engine_title": "エンジンのバージョンと更新",
   "tools.recheck": "再チェック",
   "tools.ytdlp_adv": "詳細オプション (yt-dlp デフォルト) ▾",
@@ -177,7 +168,6 @@
   "tools.schema_title": "プロトコルスキーマのエクスポート（開発 / 自動化用）",
   "tools.schema_desc": "CLI / MCP / Python 連携用に app_data/protocol_schema.json を再生成します。通常のGUIダウンロードでは不要です。",
   "tools.schema_btn": "protocol_schema.json をエクスポート",
-
   "pf.open_dir": "📂 プロファイルフォルダ",
   "pf.restore_defaults": "デフォルトに戻す",
   "pf.new": "+ 新規プロファイル",
@@ -215,7 +205,6 @@
   "pf.filename_box_title": "サイト専用のファイル名・フォルダポリシー",
   "pf.folder_tpl": "フォルダテンプレート",
   "pf.file_tpl": "ファイル名テンプレート",
-
   "cookie.global_title": "🌐 グローバルデフォルト Cookie",
   "cookie.global_none": "無効（グローバルCookieなし）",
   "cookie.global_apply": "グローバルCookieを適用",
@@ -224,25 +213,21 @@
   "cookie.security_note": "Netscape 形式の cookies.txt のみが保存されます。生のセッショントークンは応答やログに一切出力されません。",
   "cookie.drop_hint": "cookies.txt をここにドラッグ＆ドロップするか、ファイルを選択してください",
   "cookie.pick_btn": "ファイルを選択してインポート",
-
   "sched.modal_title": "スケジュールを編集",
   "sched.info_archive": "• 差分取得（アーカイブ維持）: スケジュール実行ではダウンロードアーカイブを維持し、既に取得済みのファイルを重複させず新規投稿・動画のみを取得します。",
   "sched.info_missed": "• 見逃した予定のキャッチアップ: アプリ終了中に予定時刻を過ぎた場合、再起動から約15秒以内に1回実行し、次の予定枠へ進みます（稼働時間外の場合は待機）。",
   "sched.enable_now": "スケジュールをすぐに有効化",
   "sched.save": "スケジュールを保存",
-
   "close.title": "ウィンドウを閉じる",
   "close.prompt": "アプリを完全に終了しますか、それともシステムトレイに格納しますか？",
   "close.desc": "バックグラウンドモードでは、予約監視とブラウザ拡張機能の連携が継続します。トレイアイコンをクリックまたは右クリック →「ウィンドウを開く」でいつでも復元できます。",
   "close.remember": "この選択を記憶する（設定 > 一般 で変更可能）",
   "close.to_tray": "トレイに格納（バックグラウンド）",
   "close.exit": "完全に終了",
-
   "port.title": "ローカル RPC ポートの変更",
   "port.label": "新しいポート (1024~65535)",
   "port.warning": "ポートを変更すると、既存のブラウザ拡張機能や外部 CLI / MCP クライアントとの接続が切断されます。変更後に [連携情報をコピー] で再ペアリングしてください。",
   "port.confirm": "ポートを変更して適用",
-
   "tip.folder_tpl": "サブフォルダ構成のみを制御します。{playlist_or_uploader}（プレイリスト名があればそれ、なければ投稿者）、{subcategory}、{playlist} はフォルダ向けトークンで、通常ファイル名には含めません。",
   "tip.file_tpl": "保存される各ファイル名を制御します。{title}、{id}、{date}、{num}（カルーセル/連番）、{ext} はファイル名向けトークンで、必要に応じて {site} や {uploader} も使用できます。",
   "tip.global_conc": "アプリ全体での最大同時ダウンロード数です。高すぎるとレート制限 (HTTP 429) や速度低下の原因になることがあります。",
@@ -258,7 +243,6 @@
   "tip.user_agent": "リクエスト送信時のブラウザ識別ヘッダーです。Cookie をエクスポートしたブラウザと揃えると 403 やログアウトを防ぎやすくなります。",
   "tip.impersonate": "実ブラウザ (Chrome/Edge/Safari) の TLS フィンガープリントを偽装して Cloudflare などのボット対策を回避します（yt-dlp のみ）。",
   "tip.pot_args": "YouTube のボットチェック回避に使う bgutil PO Token HTTP サーバー用の任意 extractor-args です。",
-
   "msg.token_rotate_confirm": "新しいローカル RPC 認証トークンを生成しますか？\n\n再発行すると、再ペアリングするまで既存のブラウザ拡張機能や外部 CLI / MCP クライアントとの接続が切断されます。",
   "msg.token_rotated": "認証トークンを再発行しました。[連携情報をコピー] でブラウザ拡張機能を再ペアリングしてください。",
   "msg.port_changed": "ローカル RPC ポートを {port} に変更しました。既存接続は切断されたため、[連携情報をコピー] で再ペアリングしてください。",
@@ -270,7 +254,6 @@
   "msg.btn_update": "更新",
   "msg.btn_download": "ダウンロード",
   "msg.btn_update_channel": "更新 / 切替",
-
   "hist.all_sites": "すべてのサイト",
   "hist.sites_header": "サイト別ストレージ",
   "hist.db_size": "DBサイズ: {size}",
@@ -330,7 +313,6 @@
   "hist.toast_hist_deleted": "{records} 件の履歴を削除しました（ファイル {files}・予約保護 {sched}・実行中スキップ {active}）",
   "hist.toast_arch_deleted": "{count} 件のアーカイブ項目を削除しました（残り {remaining} 件）",
   "hist.toast_redownload": "ダウンロードをキューに再追加しました。",
-
   "top.quality_prefix": "画質",
   "job.st.queued": "待機中",
   "job.st.analyzing": "解析中",
@@ -361,5 +343,19 @@
   "ctx.view_logs": "📝 CLIコマンドとログを表示",
   "ctx.remove": "一覧から非表示",
   "ctx.delete_with_files": "🗑 ファイルごと削除",
-  "main.no_match": "現在のフィルタに一致するジョブはありません。"
+  "main.no_match": "現在のフィルタに一致するジョブはありません。",
+  "update.badge": "↑ v{ver}",
+  "update.badge_tip": "新バージョン v{ver} を確認",
+  "update.title": "Flumebox アプリ更新",
+  "update.available_badge": "新バージョン v{ver}",
+  "update.release_notes": "リリースノート",
+  "update.checking": "確認中...",
+  "update.check_btn": "更新を確認",
+  "update.applying": "適用中...",
+  "update.apply_btn": "更新して再起動",
+  "update.active_warn": "注意: 実行中のタスク {count} 件が中断されます。",
+  "update.confirm_msg": "Flumebox を v{ver} に更新して再起動しますか？",
+  "update.preserve_note": "app_data / Tools / downloads フォルダはそのまま保持されます。",
+  "update.downloading": "更新ファイルをダウンロードして整合性を検証中...",
+  "update.desc": "GitHub Releases のポータブル ZIP を取得してアプリ本体のみ更新し、app_data · Tools · downloads は保持されます。"
 }

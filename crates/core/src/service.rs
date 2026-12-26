@@ -13,7 +13,8 @@ use crate::profile::{
     ProfileStore, SiteProfile,
 };
 use crate::protocol::{
-    export_protocol_schema_json, AppPathsInfo, ArchiveFormat, ControlJobRequest,
+    export_protocol_schema_json, AppPathsInfo, AppUpdateApplyResult, AppUpdateInfo, ArchiveFormat,
+    ControlJobRequest,
     ControlJobResponse, CookieProfileSummary, CookieSource, CookieStatus, CoreEvent,
     CustomCliInput, DeleteArchiveEntriesRequest, DeleteArchiveEntriesResponse,
     DeleteDownloadHistoryRequest, DeleteDownloadHistoryResponse, DeleteHistoryMode,
@@ -993,6 +994,17 @@ impl CoreService {
         latest.binaries.ffprobe = ffprobe_dest.to_string_lossy().to_string();
         let _ = self.profiles.update_globals(latest)?;
         Ok(res)
+    }
+
+    pub async fn check_app_update(&self) -> CoreResult<AppUpdateInfo> {
+        updater::check_app_update(env!("CARGO_PKG_VERSION")).await
+    }
+
+    pub async fn prepare_app_update(
+        &self,
+        current_exe_path: &Path,
+    ) -> CoreResult<(AppUpdateApplyResult, PathBuf)> {
+        updater::download_and_stage_app_update(env!("CARGO_PKG_VERSION"), current_exe_path).await
     }
 
     /// Runs an external `custom_cli` extractor against a test URL without downloading media,

@@ -2,8 +2,15 @@ import { useEffect, useState } from "preact/hooks";
 import { tf } from "../../i18n";
 import { invokeCmd } from "../../ipc";
 import {
+  appPaths,
+  appUpdateApplying,
+  appUpdateChecking,
+  appUpdateFeedback,
+  appUpdateInfo,
+  checkAppUpdate,
   engineFeedback,
   engineStatuses,
+  jobCountsByStatus,
   localRpcInfo,
   rpcPortModalOpen,
   setEngineStatuses,
@@ -41,6 +48,12 @@ export function ToolsTab({
   const engines = engineStatuses.value;
   const rpc = localRpcInfo.value;
   const engFb = engineFeedback.value;
+  const paths = appPaths.value;
+  const appUpd = appUpdateInfo.value;
+  const appUpdChecking = appUpdateChecking.value;
+  const appUpdApplying = appUpdateApplying.value;
+  const appUpdFb = appUpdateFeedback.value;
+  const currentAppVer = paths?.app_version || "0.7.2";
   const [refreshing, setRefreshing] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [impersonateSplit, setImpersonateSplit] = useState(() =>
@@ -119,6 +132,104 @@ export function ToolsTab({
 
   return (
     <div class="settings-tab-panel" id="settings-tab-tools">
+      <div class="section-box">
+        <div class="row-between" style={{ marginBottom: "6px" }}>
+          <div class="modal-title-group">
+            <strong>{tf("update.title", "Flumebox 앱 업데이트")}</strong>
+            <span class="badge mono">{`v${currentAppVer}`}</span>
+            {appUpd?.update_available && appUpd.latest_version && (
+              <span class="badge badge-st-completed">
+                {tf("update.available_badge", "새 버전 v{ver}", {
+                  ver: appUpd.latest_version,
+                })}
+              </span>
+            )}
+          </div>
+          <div class="btn-group">
+            {appUpd?.release_url && (
+              <a
+                class="btn-subtle btn-sm"
+                href={appUpd.release_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ textDecoration: "none" }}
+              >
+                {tf("update.release_notes", "릴리즈 보기")}
+              </a>
+            )}
+            <button
+              type="button"
+              class="btn-subtle btn-sm"
+              id="btn-check-app-update"
+              disabled={appUpdChecking || appUpdApplying}
+              onClick={() => void checkAppUpdate(false)}
+            >
+              {appUpdChecking
+                ? tf("update.checking", "확인 중...")
+                : tf("update.check_btn", "업데이트 확인")}
+            </button>
+            {appUpd?.update_available && appUpd.download_url && (
+              <button
+                type="button"
+                class="btn-primary btn-sm"
+                id="btn-apply-app-update"
+                disabled={appUpdApplying || appUpdChecking}
+                onClick={async () => {
+                  const activeCount = jobCountsByStatus.peek().active;
+                  const warnLine =
+                    activeCount > 0
+                      ? `\n${tf("update.active_warn", "주의: 진행 중인 작업 {count}건이 중단됩니다.", { count: activeCount })}`
+                      : "";
+                  const ok = confirm(
+                    `${tf("update.confirm_msg", "Flumebox를 v{ver}(으)로 업데이트하고 재시작할까요?", { ver: appUpd.latest_version || "" })}${warnLine}\n${tf("update.preserve_note", "app_data / Tools / downloads 폴더는 그대로 보존됩니다.")}`,
+                  );
+                  if (!ok) return;
+                  appUpdateApplying.value = true;
+                  appUpdateFeedback.value = {
+                    msg: tf(
+                      "update.downloading",
+                      "업데이트 파일 다운로드 및 무결성 검증 중...",
+                    ),
+                    isErr: false,
+                  };
+                  try {
+                    const res = await invokeCmd("apply_app_update");
+                    appUpdateFeedback.value = {
+                      msg: res.message,
+                      isErr: false,
+                    };
+                  } catch (err) {
+                    appUpdateFeedback.value = {
+                      msg: formatError(err),
+                      isErr: true,
+                    };
+                    appUpdateApplying.value = false;
+                  }
+                }}
+              >
+                {appUpdApplying
+                  ? tf("update.applying", "적용 중...")
+                  : tf("update.apply_btn", "업데이트 및 재시작")}
+              </button>
+            )}
+          </div>
+        </div>
+        <div class="meta-dim">
+          {tf(
+            "update.desc",
+            "GitHub Releases 포터블 ZIP을 받아 앱 파일만 교체하며, app_data · Tools · downloads는 보존됩니다.",
+          )}
+        </div>
+        {appUpdFb.msg && (
+          <div
+            class={`feedback-line${appUpdFb.isErr ? " err" : ""}`}
+            style={{ marginTop: "6px" }}
+          >
+            {appUpdFb.msg}
+          </div>
+        )}
+      </div>
+
       <div class="section-box">
         <div class="row-between" style={{ marginBottom: "8px" }}>
           <strong>{tf("tools.engine_title", "엔진 버전 및 업데이트")}</strong>
