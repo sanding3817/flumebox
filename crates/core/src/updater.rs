@@ -1175,7 +1175,7 @@ pub async fn download_ffmpeg(
 // ── Flumebox App Portable Self-Updater (Option A: GitHub Releases + SHA-256) ──
 
 const FLUMEBOX_RELEASE_API: &str =
-    "https://api.github.com/repos/dewyeyed/flumebox/releases/latest";
+    "https://api.github.com/repos/sanding3817/flumebox/releases/latest";
 
 /// Parses a semantic version string (e.g. `"v0.7.2"` or `"0.7.1-beta.1"`) into numeric parts.
 fn parse_semver_parts(raw: &str) -> Vec<u64> {
@@ -1314,7 +1314,7 @@ pub fn is_dev_target_dir(exe_dir: &Path) -> bool {
         && (last.eq_ignore_ascii_case("debug") || last.eq_ignore_ascii_case("release"))
 }
 
-/// Checks GitHub Releases (`dewyeyed/flumebox`) for a newer portable release.
+/// Checks GitHub Releases (`sanding3817/flumebox`) for a newer portable release.
 pub async fn check_app_update(current_version: &str) -> CoreResult<AppUpdateInfo> {
     let client = build_http_client(20)?;
     let json = fetch_json_with_fallback(&client, &[FLUMEBOX_RELEASE_API]).await?;
@@ -1585,13 +1585,13 @@ mod tests {
             "assets": [
                 {
                     "name": "SHA256SUMS.txt",
-                    "browser_download_url": "https://github.com/dewyeyed/flumebox/releases/download/v0.7.2/SHA256SUMS.txt"
+                    "browser_download_url": "https://github.com/sanding3817/flumebox/releases/download/v0.7.2/SHA256SUMS.txt"
                 },
                 {
                     "name": "flumebox-v0.7.2-portable.zip",
                     "size": 7654321,
                     "digest": format!("sha256:{sha}"),
-                    "browser_download_url": "https://github.com/dewyeyed/flumebox/releases/download/v0.7.2/flumebox-v0.7.2-portable.zip"
+                    "browser_download_url": "https://github.com/sanding3817/flumebox/releases/download/v0.7.2/flumebox-v0.7.2-portable.zip"
                 }
             ]
         });

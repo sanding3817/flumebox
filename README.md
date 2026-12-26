@@ -36,7 +36,7 @@
 ## Getting Started
 
 ### 1. Download & Launch
-1. Download the latest portable ZIP from the [**Releases**](https://github.com/dewyeyed/flumebox/releases/latest) page *(or [build from source](docs/BUILDING.md))*.
+1. Download the latest portable ZIP from the [**Releases**](https://github.com/sanding3817/flumebox/releases/latest) page *(or [build from source](docs/BUILDING.md))*.
 2. Unzip it to any folder and run **`flumebox.exe`**.
 
 ### 2. Install Download Tools (First Launch Only)

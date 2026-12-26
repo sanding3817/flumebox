@@ -36,7 +36,7 @@
 ## 시작하기 (3단계)
 
 ### 1. 다운로드 및 실행
-1. [**Releases**](https://github.com/dewyeyed/flumebox/releases/latest) 페이지에서 최신 포터블 ZIP 파일을 받아 압축을 풉니다. *(직접 빌드하려면 [소스 빌드 가이드](docs/BUILDING.ko.md)를 참고하세요.)*
+1. [**Releases**](https://github.com/sanding3817/flumebox/releases/latest) 페이지에서 최신 포터블 ZIP 파일을 받아 압축을 풉니다. *(직접 빌드하려면 [소스 빌드 가이드](docs/BUILDING.ko.md)를 참고하세요.)*
 2. 압축을 푼 폴더에서 **`flumebox.exe`**를 실행합니다.
 
 ### 2. 필요한 도구 받기 (최초 1회)
